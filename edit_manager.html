@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}编辑账号{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-title">编辑账号</div>
+    <a href="{{ url_for('managers') }}" class="btn btn-outline">← 返回</a>
+</div>
+
+<div class="card">
+    <form method="POST">
+        <div class="form-row">
+            <div class="form-group">
+                <label>用户名（不可修改）</label>
+                <input type="text" value="{{ user.username }}" disabled>
+            </div>
+            <div class="form-group">
+                <label>显示名 *</label>
+                <input type="text" name="display_name" required value="{{ user.display_name }}">
+            </div>
+            <div class="form-group">
+                <label>新密码（留空不修改）</label>
+                <input type="text" name="password" placeholder="输入新密码">
+            </div>
+            <div class="form-group">
+                <label>角色</label>
+                <select name="role">
+                    <option value="manager" {{ 'selected' if user.role == 'manager' else '' }}>学管</option>
+                    <option value="admin" {{ 'selected' if user.role == 'admin' else '' }}>主管</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>组别</label>
+                <input type="text" name="group_name" value="{{ user.group_name or '' }}" placeholder="如 A组、B组">
+            </div>
+            <div class="form-group">
+                <label>所属主管</label>
+                <select name="supervisor_id">
+                    <option value="">无</option>
+                    {% for s in supervisors %}
+                    <option value="{{ s.id }}" {{ 'selected' if user.supervisor_id == s.id else '' }}>{{ s.display_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <button type="submit" class="btn btn-primary">保存</button>
+            <a href="{{ url_for('managers') }}" class="btn btn-outline">取消</a>
+        </div>
+    </form>
+</div>
+
+{% endblock %}

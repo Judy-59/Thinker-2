@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}学生管理{% endblock %}
+{% block content %}
+
+<style>
+.stu-table { width:100%; border-collapse:separate; border-spacing:0; font-size:13px; }
+.stu-table thead th { background:var(--gray-50); padding:8px 10px; text-align:left; font-size:12px; color:var(--gray-500); border-bottom:2px solid var(--gray-200); white-space:nowrap; position:sticky; top:0; z-index:1; }
+.stu-table thead th.sortable { cursor:pointer; user-select:none; }
+.stu-table thead th.sortable:hover { color:var(--primary); }
+.stu-table tbody td { padding:8px 10px; border-bottom:1px solid var(--gray-100); vertical-align:middle; }
+.stu-table tbody tr:hover { background:var(--gray-50); }
+.status-select { font-size:12px; padding:3px 6px; border:1px solid var(--gray-300); border-radius:4px; cursor:pointer; background:white; }
+.reason-input { font-size:11px; padding:2px 6px; border:1px solid var(--gray-300); border-radius:3px; width:80px; margin-top:2px; }
+</style>
+
+<div class="page-header">
+    <div class="page-title">学生管理</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <form method="GET" style="display:flex;gap:6px;align-items:center;">
+            <input type="text" name="keyword" value="{{ keyword or '' }}" placeholder="🔍 搜索姓名/项目/渠道/前端..." style="padding:7px 12px;border:1px solid var(--gray-300);border-radius:6px;font-size:14px;min-width:220px;">
+            <button type="submit" class="btn btn-sm btn-primary">搜索</button>
+            {% if keyword %}
+            <a href="{{ url_for('students') }}" class="btn btn-sm btn-outline">清除</a>
+            {% endif %}
+        </form>
+        <button class="btn btn-outline" onclick="document.getElementById('batchForm').style.display=document.getElementById('batchForm').style.display==='none'?'block':'none'">批量添加</button>
+        <button class="btn btn-primary" onclick="document.getElementById('addForm').style.display=document.getElementById('addForm').style.display==='none'?'block':'none'">+ 添加学生</button>
+    </div>
+</div>
+
+<!-- 批量添加表单 -->
+<div id="batchForm" class="card" style="display:none;">
+    <form method="POST" action="{{ url_for('add_student') }}">
+        <input type="hidden" name="is_batch" value="1">
+        {% if is_admin %}
+        <div class="form-group">
+            <label>负责学管</label>
+            <select name="manager_id">
+                {% for m in managers %}
+                <option value="{{ m.id }}">{{ m.display_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <div class="form-row">
+            <div class="form-group">
+                <label>竞赛项目（所有学生共用，个人行可覆盖）</label>
+                <input type="text" name="default_project" placeholder="如 AMC8，填一次即可">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>学生信息</label>
+            <div id="batchTable" style="width:100%;"></div>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline" onclick="addBatchRow()" style="margin-bottom:12px;">+ 再加一行</button>
+        <button type="submit" class="btn btn-primary">确认批量添加</button>
+    </form>
+</div>
+
+<!-- 添加表单 -->
+<div id="addForm" class="card" style="display:none;">
+    <form method="POST" action="{{ url_for('add_student') }}">
+        <div class="form-row">
+            <div class="form-group">
+                <label>学生姓名 *</label>
+                <input type="text" name="name" required placeholder="输入学生姓名">
+            </div>
+            <div class="form-group">
+                <label>竞赛项目</label>
+                <input type="text" name="project" placeholder="如 AMC8, HOSA, NEC...">
+            </div>
+            <div class="form-group">
+                <label>渠道</label>
+                <input type="text" name="channel" placeholder="如 B-启德/C端">
+            </div>
+            <div class="form-group">
+                <label>前端</label>
+                <input type="text" name="source" placeholder="如 华南-张三-Sky">
+            </div>
+            {% if is_admin %}
+            <div class="form-group">
+                <label>负责学管</label>
+                <select name="manager_id">
+                    {% for m in managers %}
+                    <option value="{{ m.id }}">{{ m.display_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+        </div>
+        <button type="submit" class="btn btn-primary">确认添加</button>
+    </form>
+</div>
+
+<!-- 学生列表 -->
+<div class="card" style="padding:0;overflow-x:auto;">
+<table class="stu-table" id="studentTable">
+    <thead>
+        <tr>
+            <th class="sortable" onclick="sortTable(0)">姓名 ⇅</th>
+            <th class="sortable" onclick="sortTable(1)">竞赛项目 ⇅</th>
+            <th>关联课程</th>
+            <th class="sortable" onclick="sortTable(3)">课时 ⇅</th>
+            <th class="sortable" onclick="sortTable(4)">前端 ⇅</th>
+            <th class="sortable" onclick="sortTable(5)">渠道 ⇅</th>
+            <th>服务状态</th>
+            <th class="sortable" onclick="sortTable(7)">录入时间 ⇅</th>
+            <th class="sortable" onclick="sortTable(8)">年份 ⇅</th>
+            <th class="sortable" onclick="sortTable(9)">负责学管 ⇅</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for s in students %}
+    <tr data-sid="{{ s.id }}" data-name="{{ s.name }}" data-project="{{ s.project or '' }}" data-manager-id="{{ s.manager_id }}" data-channel="{{ s.channel or '' }}" data-source="{{ s.source or '' }}" data-entry-date="{{ s.entry_date or '' }}">
+        <td><strong>{{ s.name }}</strong></td>
+        <td><span class="badge badge-info" style="font-size:11px;">{{ s.project or '未指定' }}</span></td>
+        <td>
+            {% if s.linked_courses %}
+                {% for cn in s.linked_courses %}
+                <span class="badge badge-success" style="margin:1px;font-size:10px;">{{ cn }}</span>
+                {% endfor %}
+            {% else %}
+                <span style="color:var(--gray-400);">—</span>
+            {% endif %}
+        </td>
+        <td>{{ s.total_hours or 0 }}</td>
+        <td style="color:var(--gray-600);">{{ s.source or '—' }}</td>
+        <td style="color:var(--gray-600);">{{ s.channel or '—' }}</td>
+        <td>
+            <select class="status-select" onchange="quickStatusChange(this, {{ s.id }})">
+                <option value="服务中" {% if (s.service_status or '服务中') == '服务中' %}selected{% endif %}>🟢 服务中</option>
+                <option value="服务结束" {% if s.service_status == '服务结束' %}selected{% endif %}>⚪ 服务结束</option>
+                <option value="暂停服务" {% if s.service_status == '暂停服务' %}selected{% endif %}>🟡 暂停服务</option>
+                <option value="退费" {% if s.service_status == '退费' %}selected{% endif %}>🔴 退费</option>
+            </select>
+            {% if s.service_status in ('暂停服务','退费') and s.service_reason %}
+            <div style="font-size:10px;color:var(--gray-500);margin-top:1px;">{{ s.service_reason }}</div>
+            {% endif %}
+            <div class="reason-row" id="reason-{{ s.id }}" style="display:none;margin-top:2px;">
+                <input type="text" class="reason-input" id="reason-input-{{ s.id }}" placeholder="填写原因" value="{{ s.service_reason or '' }}">
+                <button type="button" onclick="submitStatus({{ s.id }})" style="font-size:10px;padding:2px 6px;background:var(--primary);color:white;border:none;border-radius:3px;cursor:pointer;">确定</button>
+            </div>
+        </td>
+        <td>{{ s.entry_date or '—' }}</td>
+        <td>{{ s.entry_year or '—' }}</td>
+        <td>{{ s.manager_name }}</td>
+        <td>
+            <a href="{{ url_for('edit_student', student_id=s.id) }}" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:11px;">编辑</a>
+            <form method="POST" action="{{ url_for('delete_student', student_id=s.id) }}" style="display:inline;" onsubmit="return confirm('确认删除该学生？')">
+                <button type="submit" class="btn btn-sm btn-danger" style="padding:2px 8px;font-size:11px;">删除</button>
+            </form>
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% if not students %}
+<div class="empty" style="padding:20px;">
+    <div class="empty-icon">👤</div>
+    <div>暂无学生，点击上方添加</div>
+</div>
+{% endif %}
+</div>
+
+<script>
+let batchRowIdx = 0;
+function addBatchRow(name, channel, source) {
+    const i = batchRowIdx++;
+    const div = document.getElementById('batchTable');
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:6px;';
+    row.innerHTML = `
+        <input type="text" name="batch_name_${i}" value="${name||''}" placeholder="姓名" required style="flex:2;padding:8px 10px;border:1px solid var(--gray-300);border-radius:6px;font-size:14px;">
+        <input type="text" name="batch_channel_${i}" value="${channel||''}" placeholder="渠道（如 B-启德/C端）" style="flex:2;padding:8px 10px;border:1px solid var(--gray-300);border-radius:6px;font-size:14px;">
+        <input type="text" name="batch_source_${i}" value="${source||''}" placeholder="前端（如 华南-张三）" style="flex:2;padding:8px 10px;border:1px solid var(--gray-300);border-radius:6px;font-size:14px;">
+        <button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:18px;padding:4px 8px;">✕</button>
+    `;
+    div.appendChild(row);
+}
+addBatchRow(); addBatchRow(); addBatchRow();
+
+// 服务状态下拉快速修改
+function quickStatusChange(sel, studentId) {
+    const val = sel.value;
+    const reasonRow = document.getElementById('reason-' + studentId);
+    if (val === '暂停服务' || val === '退费') {
+        reasonRow.style.display = 'block';
+        document.getElementById('reason-input-' + studentId).focus();
+    } else {
+        reasonRow.style.display = 'none';
+        submitStatus(studentId);
+    }
+}
+
+function submitStatus(studentId) {
+    const row = document.querySelector(`tr[data-sid="${studentId}"]`);
+    const sel = row.querySelector('.status-select');
+    const reasonInput = document.getElementById('reason-input-' + studentId);
+    const reason = reasonInput ? reasonInput.value : '';
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '/students/' + studentId + '/edit';
+    form.style.display = 'none';
+
+    const fields = {
+        name: row.dataset.name,
+        project: row.dataset.project,
+        manager_id: row.dataset.managerId,
+        channel: row.dataset.channel,
+        source: row.dataset.source,
+        service_status: sel.value,
+        service_reason: reason,
+        entry_date: row.dataset.entryDate
+    };
+    for (const [k, v] of Object.entries(fields)) {
+        const input = document.createElement('input');
+        input.type = 'hidden'; input.name = k; input.value = v;
+        form.appendChild(input);
+    }
+    document.body.appendChild(form);
+    form.submit();
+}
+
+// 表格排序
+let sortDir = {};
+function sortTable(colIdx) {
+    const table = document.getElementById('studentTable');
+    const tbody = table.querySelector('tbody');
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    const dir = sortDir[colIdx] === 'asc' ? 'desc' : 'asc';
+    sortDir = {}; sortDir[colIdx] = dir;
+    rows.sort((a, b) => {
+        let va = a.cells[colIdx] ? a.cells[colIdx].textContent.trim() : '';
+        let vb = b.cells[colIdx] ? b.cells[colIdx].textContent.trim() : '';
+        if (!isNaN(va) && !isNaN(vb) && va !== '' && vb !== '') {
+            return dir === 'asc' ? Number(va) - Number(vb) : Number(vb) - Number(va);
+        }
+        return dir === 'asc' ? va.localeCompare(vb, 'zh') : vb.localeCompare(va, 'zh');
+    });
+    rows.forEach(r => tbody.appendChild(r));
+}
+</script>
+
+{% endblock %}

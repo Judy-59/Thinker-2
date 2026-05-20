@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}课程管理{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-title">课程管理</div>
+    <button class="btn btn-primary" onclick="document.getElementById('addForm').style.display=document.getElementById('addForm').style.display==='none'?'block':'none'">+ 添加课程</button>
+</div>
+
+<!-- 添加表单 -->
+<div id="addForm" class="card" style="display:none;">
+    <form method="POST" action="{{ url_for('add_course') }}">
+        <div class="form-row">
+            <div class="form-group">
+                <label>课程名称 * <span style="color:#dc2626;font-weight:normal;font-size:12px;">格式示例：小白-AMC81V1/AMC12长线班（全英）0315</span></label>
+                <input type="text" name="name" required placeholder="请按右侧示例格式填写">
+            </div>
+            <div class="form-group">
+                <label>课程类型</label>
+                <select name="course_type">
+                    <option value="1v1">1v1</option>
+                    <option value="class">班课</option>
+                    <option value="team">组队</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>授课导师</label>
+                <input type="text" name="teacher" placeholder="导师姓名">
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>开课时间</label>
+                <input type="date" name="start_date">
+            </div>
+            <div class="form-group">
+                <label>总课时</label>
+                <input type="number" name="total_hours" placeholder="如 20">
+            </div>
+            {% if is_admin %}
+            <div class="form-group">
+                <label>负责学管</label>
+                <select name="manager_id">
+                    {% for m in managers %}
+                    <option value="{{ m.id }}">{{ m.display_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+        </div>
+        <div class="form-group">
+            <label>关联已有学生</label>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                {% for s in unbound_students %}
+                <label style="display:flex;align-items:center;gap:4px;padding:4px 12px;border:1px solid var(--gray-300);border-radius:6px;cursor:pointer;font-size:13px;">
+                    <input type="checkbox" name="student_ids" value="{{ s.id }}"> {{ s.name }} ({{ s.project }})
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="form-group">
+            <label>新增学生 <span style="font-weight:normal;color:var(--gray-500);font-size:12px;">（格式：姓名/项目，多人用逗号或换行分隔，自动创建并关联）</span></label>
+            <textarea name="new_students" rows="2" placeholder="如：李明/AMC8, 王红/HOSA&#10;或每行一个：张三/NEC"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">确认添加</button>
+    </form>
+</div>
+
+<!-- 课程列表 -->
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>课程名称</th>
+                <th>类型</th>
+                <th>导师</th>
+                <th>学生数</th>
+                <th>记录数</th>
+                <th>最近上课</th>
+                <th>学管</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for c in courses %}
+        <tr>
+            <td><strong>{{ c.name }}</strong></td>
+            <td>
+                {% if c.course_type == '1v1' %}
+                    <span class="badge badge-info">1v1</span>
+                {% elif c.course_type == 'class' %}
+                    <span class="badge badge-success">班课</span>
+                {% else %}
+                    <span class="badge badge-warning">组队</span>
+                {% endif %}
+            </td>
+            <td>{{ c.teacher or '—' }}</td>
+            <td>{{ c.student_count }}</td>
+            <td>
+                {% if c.record_count == 0 %}
+                    <span class="badge badge-danger">0 条</span>
+                {% else %}
+                    {{ c.record_count }} 条
+                {% endif %}
+            </td>
+            <td>{{ c.last_class_date or '—' }}</td>
+            <td>{{ c.manager_name }}</td>
+            <td>
+                <a href="{{ url_for('records', course_id=c.id) }}" class="btn btn-sm btn-outline">查看记录</a>
+                <a href="{{ url_for('schedules', course_id=c.id) }}" class="btn btn-sm btn-outline">课表</a>
+                <form method="POST" action="{{ url_for('delete_course', course_id=c.id) }}" style="display:inline;" onsubmit="return confirm('确认删除该课程及所有记录？')">
+                    <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% if not courses %}
+    <div class="empty">
+        <div class="empty-icon">📚</div>
+        <div>暂无课程，点击上方添加</div>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}

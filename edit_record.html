@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}编辑课堂记录{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-title">编辑课堂记录</div>
+    <a href="{{ url_for('records') }}" class="btn btn-outline">← 返回列表</a>
+</div>
+
+<div class="card">
+    <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="student_id" value="{{ record.student_id or '' }}">
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>课程</label>
+                <input type="text" value="{{ record.course_name }}" disabled>
+            </div>
+            <div class="form-group">
+                <label>学生</label>
+                <input type="text" value="{{ record.student_name or '—' }}" disabled>
+            </div>
+        </div>
+
+        <h3 style="margin:16px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--primary-light);color:var(--primary);">📌 课堂出勤</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label>上课日期 *</label>
+                <input type="date" name="class_date" required value="{{ record.class_date }}">
+            </div>
+            <div class="form-group">
+                <label>上课时间</label>
+                <input type="text" name="class_time" value="{{ record.class_time }}" placeholder="如 08:00-10:00">
+            </div>
+            <div class="form-group">
+                <label>导师出勤</label>
+                <select name="teacher_attendance">
+                    <option value="">选择</option>
+                    <option value="准时上课" {{ 'selected' if record.teacher_attendance == '准时上课' else '' }}>准时上课</option>
+                    <option value="迟到" {{ 'selected' if record.teacher_attendance == '迟到' else '' }}>迟到</option>
+                    <option value="临时调课" {{ 'selected' if record.teacher_attendance == '临时调课' else '' }}>临时调课</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>学生出勤</label>
+                <select name="student_attendance">
+                    <option value="">选择</option>
+                    <option value="正常出勤" {{ 'selected' if record.student_attendance == '正常出勤' else '' }}>正常出勤</option>
+                    <option value="迟到" {{ 'selected' if record.student_attendance == '迟到' else '' }}>迟到</option>
+                    <option value="缺勤" {{ 'selected' if record.student_attendance == '缺勤' else '' }}>缺勤</option>
+                </select>
+            </div>
+        </div>
+
+        <h3 style="margin:16px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--success-light);color:var(--success);">📝 作业情况</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label>作业布置</label>
+                <input type="text" name="homework_assigned" value="{{ record.homework_assigned }}" placeholder="题目来源及数量">
+            </div>
+            <div class="form-group">
+                <label>作业完成情况</label>
+                <select name="homework_status">
+                    <option value="">选择</option>
+                    <option value="完成" {{ 'selected' if record.homework_status == '完成' else '' }}>完成</option>
+                    <option value="做了但没做完" {{ 'selected' if record.homework_status == '做了但没做完' else '' }}>做了但没做完</option>
+                    <option value="未做/未提交" {{ 'selected' if record.homework_status == '未做/未提交' else '' }}>未做/未提交</option>
+                    <option value="无书面作业" {{ 'selected' if record.homework_status == '无书面作业' else '' }}>无书面作业</option>
+                </select>
+            </div>
+            <div class="form-group">
+            <label>作业正确率</label>
+            <input type="text" name="homework_accuracy" value="{{ record.homework_accuracy }}" placeholder="如 8/10=80%">
+        </div>
+        </div>
+        <div class="form-group">
+            <label>错题记录</label>
+            <textarea name="mistake_note" placeholder="记录错题内容、原因及分析">{{ record.mistake_note or '' }}</textarea>
+        </div>
+        <div style="margin-bottom:16px;">
+            <label style="display:block;margin-bottom:6px;font-weight:500;color:#dc2626;">作业附件上传</label>
+            <input type="file" name="homework_file" accept=".png,.jpg,.jpeg,.gif,.pdf,.ppt,.pptx,.xls,.xlsx,.doc,.docx,.zip,.rar">
+            <div style="font-size:12px;color:var(--gray-500);margin-top:4px;">支持图片/PDF/PPT/Excel/Word，单文件最大20MB</div>
+        </div>
+        {% if attachments %}
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
+            {% for att in attachments %}
+            <div style="border:1px solid var(--gray-200);border-radius:8px;padding:8px;display:flex;align-items:center;gap:8px;">
+                {% if att.file_type in ('png','jpg','jpeg','gif') %}
+                <img src="{{ url_for('uploaded_file', filename=att.filename) }}" style="width:60px;height:60px;object-fit:cover;border-radius:4px;">
+                {% else %}
+                <span style="font-size:24px;">📄</span>
+                {% endif %}
+                <div>
+                    <div style="font-size:13px;font-weight:500;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ att.original_name }}">{{ att.original_name }}</div>
+                    <div style="font-size:11px;color:var(--gray-500);">{{ "%.1f"|format(att.file_size/1024) }}KB</div>
+                    <div style="display:flex;gap:4px;margin-top:4px;">
+                        <a href="{{ url_for('uploaded_file', filename=att.filename) }}" target="_blank" style="font-size:11px;color:var(--primary);">查看</a>
+                        <form method="POST" action="{{ url_for('delete_attachment_route', att_id=att.id) }}" style="display:inline;">
+                            <button type="submit" style="font-size:11px;color:var(--danger);background:none;border:none;cursor:pointer;padding:0;">删除</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <h3 style="margin:16px 0 12px;padding-bottom:8px;border-bottom:2px solid #fce7f3;color:#be185d;">📊 测评记录</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label>测评类型</label>
+                <select name="assessment_type" id="assessmentType" onchange="toggleAssessment()">
+                    <option value="" {{ 'selected' if not record.assessment_type else '' }}>非测评课</option>
+                    <option value="前测" {{ 'selected' if record.assessment_type == '前测' else '' }}>前测</option>
+                    <option value="阶段测试" {{ 'selected' if record.assessment_type == '阶段测试' else '' }}>阶段测试</option>
+                    <option value="期中测" {{ 'selected' if record.assessment_type == '期中测' else '' }}>期中测</option>
+                    <option value="期末测" {{ 'selected' if record.assessment_type == '期末测' else '' }}>期末测</option>
+                    <option value="模考" {{ 'selected' if record.assessment_type == '模考' else '' }}>模考</option>
+                </select>
+            </div>
+            <div class="form-group" id="scoreGroup" style="{{ '' if record.assessment_type else 'display:none;' }}">
+                <label>测评分数</label>
+                <input type="text" name="assessment_score" id="assessmentScore" value="{{ record.assessment_score or '' }}" placeholder="如 85/100 或 120/150">
+            </div>
+        </div>
+        <div class="form-group" id="noteGroup" style="{{ '' if record.assessment_type else 'display:none;' }}">
+            <label>测评备注</label>
+            <input type="text" name="assessment_note" value="{{ record.assessment_note or '' }}" placeholder="如：排名前20%，比上次提高10分...">
+        </div>
+
+        <h3 style="margin:16px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--warning-light);color:var(--warning);">💬 反馈与备注</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label>导师课后反馈</label>
+                <textarea name="teacher_feedback" placeholder="导师反馈内容">{{ record.teacher_feedback }}</textarea>
+            </div>
+            <div class="form-group">
+                <label>特殊情况记录</label>
+                <textarea name="special_note" placeholder="时间地点人物 起因经过结果">{{ record.special_note }}</textarea>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>特殊情况后续跟踪</label>
+            <input type="text" name="follow_up" value="{{ record.follow_up }}" placeholder="做了什么动作，反馈是什么，最终结果">
+        </div>
+
+        <div style="margin-top:20px;display:flex;gap:8px;">
+            <button type="submit" class="btn btn-primary">保存修改</button>
+            <a href="{{ url_for('records') }}" class="btn btn-outline">取消</a>
+        </div>
+    </form>
+</div>
+
+<script>
+function toggleAssessment() {
+    const val = document.getElementById('assessmentType').value;
+    document.getElementById('scoreGroup').style.display = val ? 'block' : 'none';
+    document.getElementById('noteGroup').style.display = val ? 'block' : 'none';
+    if (!val) {
+        document.getElementById('assessmentScore').value = '';
+    }
+}
+</script>
+
+{% endblock %}

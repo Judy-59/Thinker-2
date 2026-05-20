@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}课表管理{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-title">📅 课表管理</div>
+</div>
+
+<!-- 选择课程 -->
+<div class="card">
+    <div class="form-group" style="margin-bottom:0;">
+        <label>选择课程查看课表</label>
+        <div style="display:flex;gap:8px;align-items:flex-start;">
+            <div style="position:relative;flex:1;">
+                <input type="text" id="courseSearch" placeholder="🔍 搜索课程名..." autocomplete="off" style="width:100%;padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px;font-size:14px;">
+                <div id="courseDropdown" style="display:none;position:absolute;top:38px;left:0;right:0;background:white;border:1px solid var(--gray-300);border-radius:8px;max-height:300px;overflow-y:auto;z-index:100;box-shadow:0 4px 12px rgba(0,0,0,0.1);"></div>
+            </div>
+            <select id="courseSelect" onchange="goCourse(this.value)" style="flex:1;padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px;font-size:14px;">
+                <option value="">-- 下拉选择课程 --</option>
+                {% for c in courses %}
+                <option value="{{ c.id }}" {{ 'selected' if course_id == c.id else '' }}>{{ c.name }} ({{ c.course_type }})</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+</div>
+
+{% if course_id %}
+
+<!-- 快速生成课表 -->
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">⚡ 批量生成课表</div>
+        <button class="btn btn-sm btn-outline" onclick="document.getElementById('importSection').style.display='block';this.style.display='none';">📥 从文本导入</button>
+    </div>
+    <form method="POST" action="{{ url_for('generate_schedule') }}">
+        <input type="hidden" name="course_id" value="{{ course_id }}">
+        <div class="form-row">
+            <div class="form-group">
+                <label>起始日期 *</label>
+                <input type="date" name="start_date" required value="{{ selected_course.start_date if selected_course and selected_course.start_date else '' }}">
+            </div>
+            <div class="form-group">
+                <label>上课时间</label>
+                <input type="text" name="class_time" placeholder="如 08:00-10:00" value="">
+            </div>
+            <div class="form-group">
+                <label>总课次 *</label>
+                <input type="number" name="num_sessions" min="1" max="100" value="10" required>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>每周上课日（可多选） *</label>
+            <div style="display:flex;gap:8px;">
+                <label style="display:flex;align-items:center;gap:4px;padding:6px 14px;border:2px solid var(--gray-300);border-radius:8px;cursor:pointer;font-weight:500;">
+                    <input type="checkbox" name="weekdays" value="1"> 周一
+                </label>
+                <label style="display:flex;align-items:center;gap:4px;padding:6px 14px;border:2px solid var(--gray-300);border-radius:8px;cursor:pointer;font-weight:500;">
+                    <input type="checkbox" name="weekdays" value="2"> 周二
+                </label>
+                <label style="display:flex;align-items:center;gap:4px;padding:6px 14px;border:2px solid var(--gray-300);border-radius:8px;cursor:pointer;font-weight:500;">
+                    <input type="checkbox" name="weekdays" value="3"> 周三
+                </label>
+                <label style="display:flex;align-items:center;gap:4px;padding:6px 14px;border:2px solid var(--gray-300);border-radius:8px;cursor:pointer;font-weight:500;">
+                    <input type="checkbox" name="weekdays" value="4"> 周四
+                </label>
+                <label style="display:flex;align-items:center;gap:4px;padding:6px 14px;border:2px solid var(--gray-300);border-radius:8px;cursor:pointer;font-weight:500;">
+                    <input type="checkbox" name="weekdays" value="5"> 周五
+                </label>
+                <label style="display:flex;align-items:center;gap:4px;padding:6px 14px;border:2px solid var(--warning-light);border-radius:8px;cursor:pointer;font-weight:500;">
+                    <input type="checkbox" name="weekdays" value="6"> 周六
+                </label>
+                <label style="display:flex;align-items:center;gap:4px;padding:6px 14px;border:2px solid var(--warning-light);border-radius:8px;cursor:pointer;font-weight:500;">
+                    <input type="checkbox" name="weekdays" value="7"> 周日
+                </label>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">一键生成课表</button>
+    </form>
+
+    <!-- 手动添加单条 -->
+    <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--gray-200);">
+        <form method="POST" action="{{ url_for('add_single_schedule') }}" style="display:flex;gap:8px;align-items:flex-end;">
+            <input type="hidden" name="course_id" value="{{ course_id }}">
+            <div class="form-group" style="margin-bottom:0;flex:1;">
+                <label>日期</label>
+                <input type="date" name="class_date" required>
+            </div>
+            <div class="form-group" style="margin-bottom:0;flex:1;">
+                <label>时间</label>
+                <input type="text" name="class_time" placeholder="08:00-10:00">
+            </div>
+            <button type="submit" class="btn btn-outline">手动添加</button>
+        </form>
+    </div>
+</div>
+
+<!-- 从文本导入 -->
+<div id="importSection" class="card" style="display:none;">
+    <div class="card-header">
+        <div class="card-title">📥 从文本导入课表</div>
+        <button class="btn btn-sm btn-outline" onclick="this.closest('.card').style.display='none'">收起</button>
+    </div>
+    <form method="POST" action="{{ url_for('import_schedule') }}">
+        <input type="hidden" name="course_id" value="{{ course_id }}">
+        <div class="form-group">
+            <label>粘贴课表数据（每行一条，自动识别日期时间）</label>
+            <textarea name="csv_text" rows="8" placeholder="支持以下格式，每行一条：
+
+✅ 2026年06月06日（周六）21：00-23：00
+✅ 2026年6月6日(周六)21:00-23:00
+✅ 2026年06月06日（周六）
+✅ 2026年06月06日 21:00-23:00
+✅ 2026年06月06日
+✅ 2026-06-06,08:00-10:00
+
+直接从课程安排表复制粘贴即可"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">导入</button>
+    </form>
+</div>
+
+<!-- 课表列表 -->
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">📋 课表详情 — {{ selected_course.name if selected_course else '' }}</div>
+        <div style="font-size:13px;color:var(--gray-500);">
+            {% set pending = schedules|selectattr('status','==','pending')|list %}
+            {% set completed = schedules|selectattr('status','==','completed')|list %}
+            {% set skipped = schedules|selectattr('status','==','skipped')|list %}
+            共 {{ schedules|length }} 次 | ✅已上 {{ completed|length }} | ⏳待上 {{ pending|length }} | ⏭跳过 {{ skipped|length }}
+        </div>
+    </div>
+    {% if schedules %}
+    <table>
+        <thead>
+            <tr>
+                <th>课次</th>
+                <th>日期</th>
+                <th>时间</th>
+                <th>状态</th>
+                <th>课堂记录</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for s in schedules %}
+        {% set overdue = s.status == 'pending' and s.class_date < today and not s.is_filled %}
+        <tr style="{% if overdue %}background:var(--danger-light);{% elif s.is_filled %}background:var(--success-light);{% elif s.status == 'skipped' %}opacity:0.5;{% endif %}">
+            <td><strong>第{{ s.session_no }}次课</strong></td>
+            <td>{{ s.class_date }} <span style="color:var(--gray-400);font-size:12px;">{{ s.weekday }}</span></td>
+            <td>{{ s.class_time or '—' }}</td>
+            <td>
+                {% if s.is_filled %}
+                    <span class="badge badge-success">✅ 已填</span>
+                {% elif overdue %}
+                    <span class="badge badge-danger">⚠️ 过期未填</span>
+                {% elif s.status == 'completed' %}
+                    <span class="badge badge-success">✅ 已完成</span>
+                {% elif s.status == 'skipped' %}
+                    <span class="badge badge-gray">⏭ 跳过</span>
+                {% else %}
+                    <span class="badge badge-warning">⏳ 待上课</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if s.is_filled %}
+                    <a href="{{ url_for('records', course_id=course_id) }}" class="btn btn-sm btn-outline">查看记录</a>
+                {% elif s.status == 'pending' %}
+                    {% set student_param = '&student_id=' ~ s.first_student_id if s.first_student_id else '' %}
+                    <a href="{{ url_for('add_record') }}?schedule_id={{ s.id }}&course_id={{ course_id }}&date={{ s.class_date }}&time={{ s.class_time }}{{ student_param }}" class="btn btn-sm btn-primary">填写记录</a>
+                {% else %}
+                    <span style="color:var(--gray-300);">—</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if s.status == 'pending' and not s.is_filled %}
+                    <form method="POST" action="{{ url_for('skip_schedule', schedule_id=s.id) }}" style="display:inline;">
+                        <button type="submit" class="btn btn-sm btn-outline" onclick="return confirm('确认跳过此课？')">跳过</button>
+                    </form>
+                {% endif %}
+                {% if not s.is_filled %}
+                    <form method="POST" action="{{ url_for('delete_schedule', schedule_id=s.id) }}" style="display:inline;" onsubmit="return confirm('确认删除？')">
+                        <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                    </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty">
+        <div class="empty-icon">📅</div>
+        <div>暂无课表，请使用上方批量生成或手动添加</div>
+    </div>
+    {% endif %}
+</div>
+
+{% else %}
+<div class="card">
+    <div class="empty">
+        <div class="empty-icon">👈</div>
+        <div>请先选择一个课程</div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+const allCourses = [
+    {% for c in courses %}{id:{{ c.id }}, name:'{{ c.name }}', type:'{{ c.course_type }}'},{% endfor %}
+];
+
+const searchInput = document.getElementById('courseSearch');
+const dropdown = document.getElementById('courseDropdown');
+const courseSelect = document.getElementById('courseSelect');
+
+searchInput.addEventListener('input', function() {
+    const kw = this.value.toLowerCase().trim();
+    if (!kw) { dropdown.style.display = 'none'; return; }
+    const matches = allCourses.filter(c => c.name.toLowerCase().includes(kw));
+    if (matches.length === 0) {
+        dropdown.innerHTML = '<div style="padding:12px;color:var(--gray-500);font-size:13px;">未找到匹配课程</div>';
+    } else {
+        dropdown.innerHTML = matches.map(c =>
+            `<div onclick="goCourse(${c.id})" style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--gray-100);font-size:14px;display:flex;justify-content:space-between;align-items:center;" onmouseover="this.style.background='var(--primary-light)'" onmouseout="this.style.background='white'">
+                <span style="font-weight:500;">${c.name}</span>
+                <span class="badge badge-${c.type==='1v1'?'info':'success'}" style="font-size:11px;">${c.type}</span>
+            </div>`
+        ).join('');
+    }
+    dropdown.style.display = 'block';
+});
+
+searchInput.addEventListener('blur', function() {
+    setTimeout(() => { dropdown.style.display = 'none'; }, 200);
+});
+
+searchInput.addEventListener('focus', function() {
+    if (this.value.trim()) this.dispatchEvent(new Event('input'));
+});
+
+function goCourse(id) {
+    if (!id) return;
+    localStorage.setItem('schedule_course_id', id);
+    window.location.href = '/schedules?course_id=' + id;
+}
+
+// 页面加载时恢复记忆
+document.addEventListener('DOMContentLoaded', function() {
+    const urlCourseId = {{ course_id or 0 }};
+    if (!urlCourseId) {
+        const saved = localStorage.getItem('schedule_course_id');
+        if (saved) {
+            window.location.href = '/schedules?course_id=' + saved;
+        }
+    } else {
+        localStorage.setItem('schedule_course_id', urlCourseId);
+    }
+});
+</script>
+
+{% endblock %}

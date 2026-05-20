@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}课堂记录{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-title">课堂记录</div>
+    <div style="display:flex;gap:8px;">
+        <a href="{{ url_for('add_record') }}" class="btn btn-primary">+ 新增记录</a>
+        <a href="{{ url_for('export_records', course_id=selected_course or '', student_id=selected_student or '') }}" class="btn btn-outline" style="border-color:var(--success);color:var(--success);">📥 导出Excel</a>
+    </div>
+</div>
+
+<!-- 筛选 -->
+<div class="toolbar">
+    <form method="GET" style="display:flex;gap:8px;align-items:center;">
+        <select name="course_id" onchange="this.form.submit()">
+            <option value="">全部课程</option>
+            {% for c in courses %}
+            <option value="{{ c.id }}" {{ 'selected' if selected_course == c.id else '' }}>{{ c.name }}</option>
+            {% endfor %}
+        </select>
+        <select name="student_id" onchange="this.form.submit()">
+            <option value="">全部学生</option>
+            {% for s in students %}
+            <option value="{{ s.id }}" {{ 'selected' if selected_student == s.id else '' }}>{{ s.name }}</option>
+            {% endfor %}
+        </select>
+    </form>
+</div>
+
+<!-- 记录列表 -->
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>日期</th>
+                <th>时间</th>
+                <th>课程</th>
+                <th>学生</th>
+                <th>出勤</th>
+                <th>作业</th>
+                <th>正确率</th>
+                <th>错题号</th>
+                <th>测评</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for r in records %}
+        <tr>
+            <td>{{ r.class_date }}</td>
+            <td style="font-size:12px;color:var(--gray-500);">{{ r.class_time or '—' }}</td>
+            <td>{{ r.course_name }}</td>
+            <td>{{ r.student_name or '—' }}</td>
+            <td>
+                {% if r.student_attendance == '正常出勤' %}
+                    <span class="badge badge-success">正常</span>
+                {% elif r.student_attendance == '迟到' %}
+                    <span class="badge badge-warning">迟到</span>
+                {% elif r.student_attendance == '缺勤' %}
+                    <span class="badge badge-danger">缺勤</span>
+                {% elif r.student_attendance %}
+                    <span class="badge badge-gray">{{ r.student_attendance }}</span>
+                {% else %}
+                    <span class="badge badge-danger">⚠ 未填</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if r.homework_status == '完成' %}
+                    <span class="badge badge-success">完成</span>
+                {% elif r.homework_status == '未做/未提交' %}
+                    <span class="badge badge-danger">未提交</span>
+                {% elif r.homework_status == '做了但没做完' %}
+                    <span class="badge badge-warning">未做完</span>
+                {% elif r.homework_status == '无书面作业' %}
+                    <span class="badge badge-gray">无作业</span>
+                {% elif r.homework_status %}
+                    <span class="badge badge-gray">{{ r.homework_status }}</span>
+                {% else %}
+                    <span style="color:var(--gray-300);">—</span>
+                {% endif %}
+            </td>
+            <td style="font-size:12px;">{{ r.homework_accuracy or '—' }}</td>
+            <td style="font-size:12px;color:var(--danger);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ r.mistake_note or '' }}">{{ r.mistake_note[:20] if r.mistake_note else '—' }}</td>
+            <td>
+                {% if r.assessment_type %}
+                    <span class="badge" style="background:#fce7f3;color:#be185d;">📊 {{ r.assessment_type }}</span>
+                    {% if r.assessment_score %}
+                        <div style="font-size:11px;color:var(--gray-500);margin-top:2px;">{{ r.assessment_score }}</div>
+                    {% endif %}
+                {% else %}
+                    <span style="color:var(--gray-300);">—</span>
+                {% endif %}
+            </td>
+            <td>
+                <a href="{{ url_for('edit_record', record_id=r.id) }}" class="btn btn-sm btn-outline">编辑</a>
+                <form method="POST" action="{{ url_for('delete_record', record_id=r.id) }}" style="display:inline;" onsubmit="return confirm('确认删除？')">
+                    <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% if not records %}
+    <div class="empty">
+        <div class="empty-icon">📝</div>
+        <div>暂无课堂记录</div>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}

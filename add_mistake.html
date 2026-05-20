@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}新增错题{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-title">新增错题</div>
+    <a href="{{ url_for('mistakes') }}" class="btn btn-outline">← 返回错题本</a>
+</div>
+
+<div class="card">
+    <form method="POST" enctype="multipart/form-data">
+        <div class="form-row">
+            <div class="form-group">
+                <label>学生 *</label>
+                <select name="student_id" required>
+                    <option value="">选择学生</option>
+                    {% for s in students %}
+                    <option value="{{ s.id }}" {{ 'selected' if pre_student|string == s.id|string else '' }}>{{ s.name }} ({{ s.project or '未指定' }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>关联课程</label>
+                <select name="course_id">
+                    <option value="">选择课程</option>
+                    {% for c in courses %}
+                    <option value="{{ c.id }}" {{ 'selected' if pre_course|string == c.id|string else '' }}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>错题标题 *</label>
+            <input type="text" name="title" required placeholder="如：AMC8 2023 #15 几何题">
+        </div>
+        <div class="form-group">
+            <label>错题描述</label>
+            <textarea name="description" placeholder="题目内容、解题思路等"></textarea>
+        </div>
+        <div class="form-group">
+            <label>错因分析</label>
+            <select name="wrong_reason">
+                <option value="">选择</option>
+                <option value="概念不清">概念不清</option>
+                <option value="计算错误">计算错误</option>
+                <option value="审题失误">审题失误</option>
+                <option value="方法不当">方法不当</option>
+                <option value="粗心大意">粗心大意</option>
+                <option value="知识遗漏">知识遗漏</option>
+                <option value="其他">其他</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>上传附件</label>
+            <input type="file" name="files" multiple accept=".png,.jpg,.jpeg,.gif,.pdf,.ppt,.pptx,.xls,.xlsx,.doc,.docx,.zip,.rar">
+            <div style="font-size:12px;color:var(--gray-500);margin-top:4px;">支持多文件，图片/PDF/PPT/Excel/Word，单文件最大20MB</div>
+        </div>
+        <div style="margin-top:20px;display:flex;gap:8px;">
+            <button type="submit" class="btn btn-primary">保存</button>
+            <a href="{{ url_for('mistakes') }}" class="btn btn-outline">取消</a>
+        </div>
+    </form>
+</div>
+
+{% endblock %}

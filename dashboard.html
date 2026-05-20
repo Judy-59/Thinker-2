@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+{% block title %}总览{% endblock %}
+{% block content %}
+
+<!-- 搜索栏 + 时间线筛选 -->
+<div class="card" style="margin-bottom:16px;padding:12px 20px;">
+    <form method="GET" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span style="font-size:14px;color:var(--gray-500);">🔍</span>
+        <input type="text" name="keyword" value="{{ keyword }}" placeholder="搜索导师姓名 / 学生姓名 / 竞赛项目..." style="flex:1;min-width:200px;padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px;font-size:14px;">
+        <button type="submit" class="btn btn-primary btn-sm">搜索</button>
+        {% if keyword %}
+        <a href="{{ url_for('dashboard') }}" class="btn btn-outline btn-sm">清除</a>
+        {% endif %}
+        <div style="display:flex;align-items:center;gap:6px;margin-left:12px;border-left:1px solid var(--gray-200);padding-left:12px;">
+            <span style="font-size:13px;color:var(--gray-500);">👤</span>
+            <select name="service_status" style="padding:6px 10px;border:1px solid var(--gray-300);border-radius:6px;font-size:13px;">
+                <option value="">全部状态</option>
+                <option value="服务中" {% if service_status == '服务中' %}selected{% endif %}>🟢 服务中</option>
+                <option value="服务结束" {% if service_status == '服务结束' %}selected{% endif %}>⚪ 服务结束</option>
+                <option value="暂停服务" {% if service_status == '暂停服务' %}selected{% endif %}>🟡 暂停服务</option>
+                <option value="退费" {% if service_status == '退费' %}selected{% endif %}>🔴 退费</option>
+            </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;margin-left:8px;border-left:1px solid var(--gray-200);padding-left:12px;">
+            <span style="font-size:13px;color:var(--gray-500);">📅</span>
+            <select name="time_range" id="timeRange" onchange="onTimeRangeChange()" style="padding:6px 10px;border:1px solid var(--gray-300);border-radius:6px;font-size:13px;">
+                <option value="all" {% if time_range == 'all' %}selected{% endif %}>全部</option>
+                <option value="month" {% if time_range == 'month' %}selected{% endif %}>当月</option>
+                <option value="year" {% if time_range == 'year' %}selected{% endif %}>全年</option>
+                <option value="custom" {% if time_range == 'custom' %}selected{% endif %}>自定义</option>
+            </select>
+            <span id="customDateRange" style="display:{% if time_range == 'custom' %}inline-flex{% else %}none{% endif %};gap:6px;align-items:center;">
+                <input type="date" name="start_date" value="{{ start_date }}" style="padding:5px 8px;border:1px solid var(--gray-300);border-radius:6px;font-size:13px;">
+                <span style="color:var(--gray-400);">~</span>
+                <input type="date" name="end_date" value="{{ end_date }}" style="padding:5px 8px;border:1px solid var(--gray-300);border-radius:6px;font-size:13px;">
+            </span>
+            <button type="submit" class="btn btn-sm btn-outline" onclick="document.getElementById('timeRange').value=document.getElementById('timeRange').value">应用</button>
+        </div>
+        <a href="{{ url_for('export_dashboard', keyword=keyword, time_range=time_range, start_date=start_date, end_date=end_date, service_status=service_status) }}" class="btn btn-sm btn-outline" style="margin-left:8px;border-color:var(--success);color:var(--success);">📥 导出Excel</a>
+    </form>
+</div>
+
+<script>
+function onTimeRangeChange() {
+    var v = document.getElementById('timeRange').value;
+    document.getElementById('customDateRange').style.display = v === 'custom' ? 'inline-flex' : 'none';
+}
+</script>
+
+<!-- 统计卡片 -->
+<div class="stats">
+    <div class="stat-card primary">
+        <div class="label">学生总数</div>
+        <div class="value">{{ total_students }}</div>
+    </div>
+    <div class="stat-card primary">
+        <div class="label">课程总数</div>
+        <div class="value">{{ total_courses }}</div>
+    </div>
+    <div class="stat-card success">
+        <div class="label">出勤率</div>
+        <div class="value">{{ attendance_rate }}%</div>
+        <div class="sub">正常出勤 / 全部记录</div>
+    </div>
+    <div class="stat-card success">
+        <div class="label">作业完成率</div>
+        <div class="value">{{ homework_rate }}%</div>
+        <div class="sub">完成 / 全部作业</div>
+    </div>
+    <div class="stat-card warning">
+        <div class="label">待处理告警</div>
+        <div class="value">{{ alerts|length }}</div>
+    </div>
+</div>
+
+<!-- 🔔 明日上课提醒（独占一行） -->
+<div class="card" style="margin-bottom:16px;border-color:#4f46e5;border-width:2px;">
+    <div class="card-header">
+        <div class="card-title">🔔 明日上课提醒</div>
+        <span style="font-size:12px;color:var(--gray-500);">提前通知学生上课</span>
+    </div>
+    {% if tomorrow_classes %}
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+    {% for c in tomorrow_classes %}
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:8px;background:var(--primary-light);font-size:14px;">
+            <strong style="color:var(--primary);">{{ c.class_time or '待定' }}</strong>
+            <span style="font-weight:500;">{{ c.course_name }}</span>
+            <span style="color:var(--gray-500);">{{ c.student_name }}</span>
+            {% if c.teacher %}<span style="color:var(--gray-400);font-size:12px;">导师:{{ c.teacher }}</span>{% endif %}
+        </div>
+    {% endfor %}
+    </div>
+    {% else %}
+    <div style="text-align:center;padding:16px;color:var(--gray-500);font-size:14px;">📭 明天没有排课</div>
+    {% endif %}
+</div>
+
+<!-- ⭐ 巡检告警 + 最近课堂（一行两栏均分） -->
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+    <!-- 巡检告警 -->
+    <div class="card" style="border-color:{% if alerts|length > 0 %}#ef4444{% else %}var(--gray-200){% endif %};border-width:2px;display:flex;flex-direction:column;">
+        <div class="card-header">
+            <div class="card-title">⚠️ 巡检告警</div>
+            <a href="{{ url_for('inspection') }}" class="btn btn-sm btn-outline">查看全部</a>
+        </div>
+        <div style="flex:1;overflow-y:auto;">
+        {% if alerts %}
+            {% for alert in alerts[:8] %}
+            {% if alert.course_id %}
+            <a href="{{ url_for('schedules', course_id=alert.course_id) }}" style="text-decoration:none;color:inherit;display:block;">
+            {% endif %}
+            <div class="alert alert-{{ alert.level }}" style="font-size:13px;padding:8px 12px;{% if alert.course_id %}cursor:pointer;{% endif %}">
+                {% if alert.level == 'error' %}❌{% elif alert.level == 'warning' %}⚠️{% else %}ℹ️{% endif %}
+                {{ alert.message }}
+                {% if alert.manager %}<span class="badge badge-gray">{{ alert.manager }}</span>{% endif %}
+                {% if alert.course_id %}<span style="font-size:11px;color:var(--primary);margin-left:4px;">→ 去处理</span>{% endif %}
+            </div>
+            {% if alert.course_id %}
+            </a>
+            {% endif %}
+            {% endfor %}
+            {% if alerts|length > 8 %}
+            <p style="text-align:center;color:var(--gray-500);font-size:12px;margin-top:4px;">还有 {{ alerts|length - 8 }} 条...</p>
+            {% endif %}
+        {% else %}
+            <div style="text-align:center;padding:24px;color:var(--gray-500);font-size:13px;">✅ 暂无告警</div>
+        {% endif %}
+        </div>
+    </div>
+
+    <!-- 最近课堂记录 -->
+    <div class="card" style="border-color:var(--gray-200);border-width:2px;display:flex;flex-direction:column;">
+        <div class="card-header">
+            <div class="card-title">📝 最近课堂</div>
+            <a href="{{ url_for('add_record') }}" class="btn btn-sm btn-primary">+ 新增</a>
+        </div>
+        <div style="flex:1;overflow-y:auto;">
+        {% if recent_records %}
+        <div style="display:flex;flex-direction:column;gap:6px;">
+        {# 先显示待填的，再显示已填的 #}
+        {% set pending_records = recent_records|selectattr('source','==','schedule')|list %}
+        {% set filled_records = recent_records|rejectattr('source','==','schedule')|list %}
+        {% for r in pending_records[:8] %}
+            <a href="{{ url_for('add_record') }}?course_id={{ r.course_id }}&schedule_id={{ r.schedule_id or '' }}&date={{ r.class_date }}&time={{ r.class_time }}" style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:6px;background:var(--warning-light);font-size:13px;white-space:nowrap;text-decoration:none;color:inherit;">
+                <span style="color:var(--gray-500);">{{ r.class_date[5:] }}</span>
+                <span style="color:var(--gray-400);">{{ r.class_time or '—' }}</span>
+                <span style="font-weight:600;">{{ r.course_name }}</span>
+                <span class="badge badge-warning" style="font-size:11px;">⏳ 待填</span>
+                <span style="font-size:11px;color:#92400e;">点击填写 →</span>
+            </a>
+        {% endfor %}
+        {% for r in filled_records[:8] %}
+            <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:6px;
+                {% if r.teacher_attendance == '临时调课' %}
+                    background:#fef3c7;
+                {% else %}
+                    background:var(--gray-50);
+                {% endif %}
+                font-size:13px;white-space:nowrap;">
+                <span style="color:var(--gray-500);">{{ r.class_date[5:] }}</span>
+                <span style="color:var(--gray-400);">{{ r.class_time or '—' }}</span>
+                <span style="font-weight:600;">{{ r.course_name }}</span>
+                {% if r.teacher_attendance == '临时调课' %}
+                    <span class="badge badge-warning" style="font-size:11px;">🔄 调课</span>
+                {% elif r.student_attendance == '正常出勤' %}
+                    <span class="badge badge-success" style="font-size:11px;">正常</span>
+                {% elif r.student_attendance == '迟到' %}
+                    <span class="badge badge-warning" style="font-size:11px;">迟到</span>
+                {% elif r.student_attendance == '缺勤' or r.student_attendance == '有缺勤' %}
+                    <span class="badge badge-danger" style="font-size:11px;">缺勤</span>
+                {% endif %}
+                <span style="color:var(--success);font-size:12px;">✅</span>
+            </div>
+        {% endfor %}
+        </div>
+        {% else %}
+        <div style="text-align:center;padding:24px;color:var(--gray-500);font-size:13px;">暂无记录</div>
+        {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- 导师课时统计 -->
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">👨‍🏫 导师课时统计</div>
+        <span style="font-size:12px;color:var(--gray-500);">1课时 = 1小时（按实际上课时间段计算）</span>
+    </div>
+    {% if teacher_hours %}
+    <table>
+        <thead>
+            <tr>
+                <th>导师</th>
+                <th>关联课程数</th>
+                <th>已上课次</th>
+                <th>准时</th>
+                <th>迟到</th>
+                <th>调课</th>
+                <th>总课时</th>
+                <th>课时占比</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% set total_hours_all = teacher_hours | sum(attribute='total_hours') %}
+        {% for t in teacher_hours %}
+        <tr>
+            <td><strong>{{ t.teacher or '未指定' }}</strong></td>
+            <td>{{ t.course_count }}</td>
+            <td>{{ t.class_count }} 次</td>
+            <td><span style="color:var(--success);">{{ t.teacher_normal or 0 }}</span></td>
+            <td><span style="color:var(--warning);">{{ t.teacher_late or 0 }}</span></td>
+            <td><span style="color:#8b5cf6;">{{ t.teacher_reschedule or 0 }}</span></td>
+            <td>
+                <strong style="font-size:16px;color:var(--primary);">{{ "%.1f"|format(t.total_hours) }}</strong>
+                <span style="font-size:12px;color:var(--gray-500);"> 课时</span>
+            </td>
+            <td>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <div class="progress-bar" style="width:80px;">
+                        {% set pct = (t.total_hours / total_hours_all * 100) if total_hours_all > 0 else 0 %}
+                        <div class="fill success" style="width:{{ pct }}%"></div>
+                    </div>
+                    <span style="font-size:12px;color:var(--gray-500);">{{ "%.0f"|format(pct) }}%</span>
+                </div>
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr style="border-top:2px solid var(--gray-200);font-weight:600;">
+                <td>合计</td>
+                <td></td>
+                <td>{{ teacher_hours | sum(attribute='class_count') }} 次</td>
+                <td><span style="color:var(--success);">{{ teacher_hours | sum(attribute='teacher_normal') }}</span></td>
+                <td><span style="color:var(--warning);">{{ teacher_hours | sum(attribute='teacher_late') }}</span></td>
+                <td><span style="color:#8b5cf6;">{{ teacher_hours | sum(attribute='teacher_reschedule') }}</span></td>
+                <td><strong style="color:var(--primary);">{{ "%.1f"|format(total_hours_all) }}</strong> 课时</td>
+                <td></td>
+            </tr>
+        </tfoot>
+    </table>
+    {% else %}
+    <div class="empty" style="padding:20px;">
+        <div>暂无课时数据</div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- 学生出勤率统计 -->
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">📊 学生学情统计</div>
+    </div>
+    {% if student_stats %}
+    <table>
+        <thead>
+            <tr>
+                <th>学生</th>
+                <th>竞赛项目</th>
+                <th>总课次</th>
+                <th>正常</th>
+                <th>迟到</th>
+                <th>缺勤</th>
+                <th>出勤率</th>
+                <th>作业完成率</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for s in student_stats %}
+        <tr>
+            <td><strong>{{ s.name }}</strong></td>
+            <td><span class="badge badge-info">{{ s.project or '未指定' }}</span></td>
+            <td>{{ s.total_classes }}</td>
+            <td><span style="color:var(--success);">{{ s.normal_count }}</span></td>
+            <td><span style="color:var(--warning);">{{ s.late_count }}</span></td>
+            <td><span style="color:var(--danger);">{{ s.absent_count }}</span></td>
+            <td>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <div class="progress-bar" style="width:60px;">
+                        <div class="fill {{ 'success' if s.attendance_rate >= 80 else ('warning' if s.attendance_rate >= 60 else 'danger') }}" style="width:{{ s.attendance_rate }}%"></div>
+                    </div>
+                    <strong style="font-size:13px;color:{{ 'var(--success)' if s.attendance_rate >= 80 else ('var(--warning)' if s.attendance_rate >= 60 else 'var(--danger)') }};">{{ s.attendance_rate }}%</strong>
+                </div>
+            </td>
+            <td>
+                <span style="font-size:13px;">{{ s.homework_done }}/{{ s.total_classes }}</span>
+                {% if s.total_classes > 0 %}
+                <span style="font-size:11px;color:var(--gray-500);">({{ s.homework_rate }}%)</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty" style="padding:20px;">
+        <div>暂无学生数据</div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- 学管填写率统计（仅主管可见） -->
+{% if is_admin and manager_stats %}
+<div class="card" style="margin-top: 16px;">
+    <div class="card-header">
+        <div class="card-title">👥 学管填写率对比</div>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>学管</th>
+                <th>课程数</th>
+                <th>已建记录</th>
+                <th>建表率</th>
+                <th>出勤填写率</th>
+                <th>作业填写率</th>
+                <th>总记录数</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for s in manager_stats %}
+        <tr>
+            <td><strong>{{ s.manager_name }}</strong></td>
+            <td>{{ s.total_courses }}</td>
+            <td>{{ s.filled_courses }}</td>
+            <td>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <div class="progress-bar" style="width:100px;">
+                        <div class="fill {{ 'success' if s.course_fill_rate >= 80 else ('warning' if s.course_fill_rate >= 50 else 'danger') }}" style="width:{{ s.course_fill_rate }}%"></div>
+                    </div>
+                    <span>{{ s.course_fill_rate }}%</span>
+                </div>
+            </td>
+            <td>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <div class="progress-bar" style="width:100px;">
+                        <div class="fill {{ 'success' if s.attendance_fill_rate >= 80 else ('warning' if s.attendance_fill_rate >= 50 else 'danger') }}" style="width:{{ s.attendance_fill_rate }}%"></div>
+                    </div>
+                    <span>{{ s.attendance_fill_rate }}%</span>
+                </div>
+            </td>
+            <td>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <div class="progress-bar" style="width:100px;">
+                        <div class="fill {{ 'success' if s.homework_fill_rate >= 80 else ('warning' if s.homework_fill_rate >= 50 else 'danger') }}" style="width:{{ s.homework_fill_rate }}%"></div>
+                    </div>
+                    <span>{{ s.homework_fill_rate }}%</span>
+                </div>
+            </td>
+            <td>{{ s.total_records }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% endblock %}

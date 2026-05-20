@@ -1,0 +1,549 @@
+{% extends "base.html" %}
+{% block title %}新增课堂记录{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-title">新增课堂记录</div>
+    <a href="{{ url_for('records') }}" class="btn btn-outline">← 返回列表</a>
+</div>
+
+<div class="card">
+    <form method="POST" id="recordForm" enctype="multipart/form-data">
+        <input type="hidden" name="schedule_id" id="scheduleId" value="{{ request.args.get('schedule_id', '') }}">
+        <input type="hidden" name="is_batch" id="isBatch" value="0">
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>课程 *</label>
+                <input type="text" id="courseSearch" placeholder="🔍 搜索课程..." oninput="filterSelect('courseSelect','courseSearch')" style="margin-bottom:4px;padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px;font-size:14px;width:100%;">
+                <select name="course_id" id="courseSelect" required onchange="onCourseChange()">
+                    <option value="">选择课程</option>
+                    {% for c in courses %}
+                    <option value="{{ c.id }}" data-type="{{ c.course_type }}" data-name="{{ c.name }}" {{ 'selected' if request.args.get('course_id')|string == c.id|string else '' }}>{{ c.name }} ({{ c.course_type }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <!-- 1v1/组队：单选学生 -->
+            <div class="form-group" id="singleStudentGroup">
+                <label>学生</label>
+                <input type="text" id="studentSearch" placeholder="🔍 搜索学生..." oninput="filterSelect('studentSelect','studentSearch')" style="margin-bottom:4px;padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px;font-size:14px;width:100%;">
+                <select name="student_id" id="studentSelect">
+                    <option value="">先选课程</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 上课状态切换 -->
+        <div style="margin-bottom:16px;">
+            <label style="display:block;font-size:13px;font-weight:600;color:var(--gray-700);margin-bottom:6px;">上课状态</label>
+            <div style="display:flex;gap:0;border:2px solid var(--gray-200);border-radius:8px;overflow:hidden;width:fit-content;">
+                <label id="statusNormal" onclick="switchClassStatus('normal')" style="padding:10px 24px;cursor:pointer;font-size:15px;font-weight:600;background:var(--primary);color:white;transition:all 0.15s;">
+                    <input type="radio" name="class_status" value="normal" checked style="display:none;"> ✅ 正常上课
+                </label>
+                <label id="statusReschedule" onclick="switchClassStatus('reschedule')" style="padding:10px 24px;cursor:pointer;font-size:15px;font-weight:600;background:white;color:var(--gray-500);transition:all 0.15s;">
+                    <input type="radio" name="class_status" value="reschedule" style="display:none;"> 🔄 调课
+                </label>
+            </div>
+        </div>
+
+        <!-- 调课信息（仅调课时显示） -->
+        <div id="rescheduleSection" style="display:none;">
+            <div class="card" style="background:#fef3c7;border:1px solid #fde68a;margin-bottom:16px;">
+                <h3 style="margin:0 0 12px;color:#92400e;">🔄 调课信息</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>调课原因 *</label>
+                        <select name="reschedule_reason" id="rescheduleReason">
+                            <option value="">请选择</option>
+                            <option value="导师原因">导师原因</option>
+                            <option value="学生原因">学生原因</option>
+                            <option value="节假日">节假日</option>
+                            <option value="其他">其他</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>调课备注</label>
+                        <input type="text" name="special_note" id="rescheduleNote" placeholder="补充说明调课详情">
+                    </div>
+                </div>
+                <div style="font-size:13px;color:#92400e;margin-top:4px;">💡 调课无需填写出勤和作业，系统自动标记</div>
+            </div>
+        </div>
+
+        <!-- 从课表选择 -->
+        <div id="scheduleSection" class="card" style="background:var(--gray-50);margin-bottom:16px;padding:12px 16px;">
+            <div style="font-size:14px;font-weight:600;color:var(--primary);margin-bottom:8px;">📅 从课表选择（点击自动填充日期+时间）</div>
+            <div id="scheduleList" style="display:flex;flex-wrap:wrap;gap:6px;">
+                <span style="color:var(--gray-500);font-size:13px;">先选择课程，待上的课表会显示在这里</span>
+            </div>
+            <div id="scheduleHint" style="margin-top:8px;font-size:12px;color:var(--success);display:none;">✅ 已选中课表，日期时间已自动填充</div>
+        </div>
+
+        <!-- 正常上课区域 -->
+        <div id="normalClassSection">
+        <h3 style="margin:16px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--primary-light);color:var(--primary);">📌 课堂出勤</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label>上课日期 *</label>
+                <input type="date" name="class_date" id="classDate" required value="{{ request.args.get('date', '') }}">
+            </div>
+            <div class="form-group">
+                <label>上课时间</label>
+                <input type="text" name="class_time" id="classTime" placeholder="如 08:00-10:00" value="{{ request.args.get('time', '') }}">
+            </div>
+            <div class="form-group">
+                <label>导师出勤</label>
+                <select name="teacher_attendance">
+                    <option value="">选择</option>
+                    <option value="准时上课">准时上课</option>
+                    <option value="迟到">迟到</option>
+                    <option value="临时调课">临时调课</option>
+                </select>
+            </div>
+            <!-- 1v1/组队：单个学生出勤 -->
+            <div class="form-group" id="singleAttendanceGroup">
+                <label>学生出勤</label>
+                <select name="student_attendance" id="singleAttendance">
+                    <option value="">选择</option>
+                    <option value="正常出勤">正常出勤</option>
+                    <option value="迟到">迟到</option>
+                    <option value="缺勤">缺勤</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 班课：批量学生出勤表 -->
+        <div id="batchAttendanceSection" style="display:none;">
+            <div style="margin:12px 0 8px;font-size:14px;font-weight:600;color:var(--primary);">👥 班课学生出勤（每位学生单独选择）</div>
+            <div style="overflow-x:auto;">
+                <table id="batchAttendanceTable" style="width:100%;font-size:14px;">
+                    <thead>
+                        <tr>
+                            <th style="width:30px;"></th>
+                            <th>学生姓名</th>
+                            <th style="width:140px;">出勤状态</th>
+                            <th style="width:140px;">作业完成</th>
+                            <th style="width:120px;">作业正确率</th>
+                            <th style="width:140px;">错题记录</th>
+                        </tr>
+                    </thead>
+                    <tbody id="batchAttendanceBody">
+                    </tbody>
+                </table>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:8px;">
+                <button type="button" class="btn btn-sm btn-outline" onclick="batchSetAttendance('正常出勤')">全部正常出勤</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="batchSetHomework('完成')">全部作业完成</button>
+            </div>
+        </div>
+
+        <h3 style="margin:16px 0 12px;padding-bottom:8px;border-bottom:2px solid #fce7f3;color:#be185d;">📊 测评记录</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label>测评类型</label>
+                <select name="assessment_type" id="assessmentType" onchange="toggleAssessment()">
+                    <option value="">非测评课</option>
+                    <option value="前测">前测</option>
+                    <option value="阶段测试">阶段测试</option>
+                    <option value="期中测">期中测</option>
+                    <option value="期末测">期末测</option>
+                    <option value="模考">模考</option>
+                </select>
+            </div>
+            <!-- 1v1/组队：单个测评分数 -->
+            <div class="form-group" id="scoreGroup" style="display:none;">
+                <label>测评分数</label>
+                <input type="text" name="assessment_score" id="assessmentScore" placeholder="如 85/100 或 120/150">
+            </div>
+        </div>
+        <!-- 1v1/组队：单个测评备注 -->
+        <div class="form-group" id="noteGroup" style="display:none;">
+            <label>测评备注</label>
+            <input type="text" name="assessment_note" placeholder="如：排名前20%，比上次提高10分...">
+        </div>
+        <!-- 班课：每学生测评表（选测评类型后显示） -->
+        <div id="batchAssessmentSection" style="display:none;">
+            <div style="margin:8px 0;font-size:14px;font-weight:600;color:#be185d;">📊 班课测评（每位学生分别填写）</div>
+            <div style="overflow-x:auto;">
+                <table id="batchAssessmentTable" style="width:100%;font-size:14px;">
+                    <thead>
+                        <tr>
+                            <th>学生姓名</th>
+                            <th style="width:150px;">测评分数</th>
+                            <th style="width:200px;">测评备注</th>
+                        </tr>
+                    </thead>
+                    <tbody id="batchAssessmentBody">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <h3 style="margin:16px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--success-light);color:var(--success);">📝 作业情况</h3>
+        <!-- 1v1/组队：单个作业情况 -->
+        <div id="singleHomeworkSection">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>作业布置</label>
+                    <input type="text" name="homework_assigned" id="homeworkAssigned" placeholder="题目来源及数量">
+                </div>
+                <div class="form-group">
+                    <label>作业完成情况</label>
+                    <select name="homework_status" id="singleHomeworkStatus">
+                        <option value="">选择</option>
+                        <option value="完成">完成</option>
+                        <option value="做了但没做完">做了但没做完</option>
+                        <option value="未做/未提交">未做/未提交</option>
+                        <option value="无书面作业">无书面作业</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>作业正确率</label>
+                    <input type="text" name="homework_accuracy" id="singleHomeworkAccuracy" placeholder="如 8/10=80%">
+                </div>
+            </div>
+        </div>
+        <!-- 1v1/组队：错题记录 -->
+        <div id="singleMistakeSection" style="margin-top:12px;">
+            <div class="form-group">
+                <label>错题记录</label>
+                <textarea name="mistake_note" placeholder="记录本次课堂中的错题及分析" style="min-height:60px;"></textarea>
+            </div>
+        </div>
+        <!-- 班课：作业布置(公共) -->
+        <div id="batchHomeworkSection" style="display:none;">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>作业布置（全体相同）</label>
+                    <input type="text" name="homework_assigned" id="batchHomeworkAssigned" placeholder="题目来源及数量">
+                </div>
+            </div>
+        </div>
+        <!-- 作业附件上传 -->
+        <div style="margin-top:12px;">
+            <div class="form-group">
+                <label>作业附件</label>
+                <input type="file" name="homework_file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.png,.zip">
+            </div>
+        </div>
+
+        <h3 style="margin:16px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--warning-light);color:var(--warning);">💬 反馈与备注</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label>导师课后反馈</label>
+                <textarea name="teacher_feedback" placeholder="导师反馈内容"></textarea>
+            </div>
+            <div class="form-group">
+                <label>特殊情况记录</label>
+                <textarea name="special_note" placeholder="时间地点人物 起因经过结果"></textarea>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>特殊情况后续跟踪</label>
+            <input type="text" name="follow_up_normal" placeholder="做了什么动作，反馈是什么，最终结果">
+        </div>
+
+        </div><!-- end normalClassSection -->
+
+        <div style="margin-top:20px;display:flex;gap:8px;">
+            <button type="submit" class="btn btn-primary" id="submitBtn">保存记录</button>
+            <a href="{{ url_for('records') }}" class="btn btn-outline">取消</a>
+        </div>
+    </form>
+</div>
+
+<script>
+// 全局存储课程类型和学生列表
+let courseStudents = {};
+let courseTypes = {};
+
+// 上课状态切换
+function switchClassStatus(mode) {
+    const normalLabel = document.getElementById('statusNormal');
+    const rescheduleLabel = document.getElementById('statusReschedule');
+    const normalSection = document.getElementById('normalClassSection');
+    const rescheduleSection = document.getElementById('rescheduleSection');
+    const submitBtn = document.getElementById('submitBtn');
+
+    if (mode === 'reschedule') {
+        normalLabel.style.background = 'white';
+        normalLabel.style.color = 'var(--gray-500)';
+        rescheduleLabel.style.background = '#f59e0b';
+        rescheduleLabel.style.color = 'white';
+        normalSection.style.display = 'none';
+        // 禁用正常区域的表单元素，防止提交
+        normalSection.querySelectorAll('input,select,textarea').forEach(el => el.disabled = true);
+        rescheduleSection.style.display = 'block';
+        submitBtn.textContent = '保存调课记录';
+    } else {
+        normalLabel.style.background = 'var(--primary)';
+        normalLabel.style.color = 'white';
+        rescheduleLabel.style.background = 'white';
+        rescheduleLabel.style.color = 'var(--gray-500)';
+        normalSection.style.display = 'block';
+        // 恢复正常区域的表单元素
+        normalSection.querySelectorAll('input,select,textarea').forEach(el => el.disabled = false);
+        rescheduleSection.style.display = 'none';
+        submitBtn.textContent = isBatchMode() ? '批量保存（每位学生一条记录）' : '保存记录';
+    }
+}
+
+function isBatchMode() {
+    const courseId = document.getElementById('courseSelect').value;
+    return courseTypes[courseId] === 'class';
+}
+
+// 初始化课程类型映射
+document.querySelectorAll('#courseSelect option').forEach(opt => {
+    if (opt.value) courseTypes[opt.value] = opt.dataset.type;
+});
+
+// 测评类型切换
+function toggleAssessment() {
+    const val = document.getElementById('assessmentType').value;
+    const isBatch = isBatchMode();
+
+    if (isBatch) {
+        // 班课模式：隐藏1V1的分数/备注，显示每学生测评表
+        document.getElementById('scoreGroup').style.display = 'none';
+        document.getElementById('noteGroup').style.display = 'none';
+        document.getElementById('batchAssessmentSection').style.display = val ? 'block' : 'none';
+        // 生成每学生测评行
+        if (val) {
+            buildBatchAssessmentTable();
+        }
+    } else {
+        // 1V1/组队模式：显示单个分数/备注，隐藏班课测评表
+        document.getElementById('scoreGroup').style.display = val ? 'block' : 'none';
+        document.getElementById('noteGroup').style.display = val ? 'block' : 'none';
+        document.getElementById('batchAssessmentSection').style.display = 'none';
+        if (!val) {
+            document.getElementById('assessmentScore').value = '';
+        }
+    }
+}
+
+// 班课：生成每学生测评表
+function buildBatchAssessmentTable() {
+    const courseId = document.getElementById('courseSelect').value;
+    const students = courseStudents[courseId] || [];
+    const tbody = document.getElementById('batchAssessmentBody');
+    tbody.innerHTML = '';
+    students.forEach(s => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><strong>${s.name}</strong></td>
+            <td>
+                <input type="text" name="batch_assess_score_${s.id}" placeholder="如85/100" style="width:100%;padding:6px 10px;border:1px solid var(--gray-300);border-radius:4px;">
+            </td>
+            <td>
+                <input type="text" name="batch_assess_note_${s.id}" placeholder="如：排名前20%，进步明显" style="width:100%;padding:6px 10px;border:1px solid var(--gray-300);border-radius:4px;">
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// 班课/1v1模式切换
+function switchMode(courseId) {
+    const courseType = courseTypes[courseId] || '1v1';
+    const isBatch = (courseType === 'class');
+
+    document.getElementById('isBatch').value = isBatch ? '1' : '0';
+
+    // 单个学生选择
+    document.getElementById('singleStudentGroup').style.display = isBatch ? 'none' : 'block';
+    // 单个出勤选择
+    document.getElementById('singleAttendanceGroup').style.display = isBatch ? 'none' : 'block';
+    // 批量出勤表
+    document.getElementById('batchAttendanceSection').style.display = isBatch ? 'block' : 'none';
+    // 单个作业
+    document.getElementById('singleHomeworkSection').style.display = isBatch ? 'none' : 'block';
+    // 单个错题记录
+    document.getElementById('singleMistakeSection').style.display = isBatch ? 'none' : 'block';
+    // 批量作业
+    document.getElementById('batchHomeworkSection').style.display = isBatch ? 'block' : 'none';
+    // 提交按钮文字
+    document.getElementById('submitBtn').textContent = isBatch ? '批量保存（每位学生一条记录）' : '保存记录';
+    // 班课测评区域
+    if (!isBatch) {
+        document.getElementById('batchAssessmentSection').style.display = 'none';
+    } else if (document.getElementById('assessmentType').value) {
+        document.getElementById('batchAssessmentSection').style.display = 'block';
+    }
+
+    if (isBatch && courseStudents[courseId]) {
+        buildBatchTable(courseStudents[courseId]);
+    }
+}
+
+// 构建批量出勤表
+function buildBatchTable(students) {
+    const tbody = document.getElementById('batchAttendanceBody');
+    tbody.innerHTML = '';
+    students.forEach(s => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td style="text-align:center;"><input type="checkbox" name="batch_check" value="${s.id}" checked></td>
+            <td><strong>${s.name}</strong></td>
+            <td>
+                <select name="batch_attend_${s.id}" style="width:100%;padding:4px 8px;border:1px solid var(--gray-300);border-radius:4px;">
+                    <option value="正常出勤">正常出勤</option>
+                    <option value="迟到">迟到</option>
+                    <option value="缺勤">缺勤</option>
+                </select>
+            </td>
+            <td>
+                <select name="batch_hw_${s.id}" style="width:100%;padding:4px 8px;border:1px solid var(--gray-300);border-radius:4px;">
+                    <option value="">选择</option>
+                    <option value="完成">完成</option>
+                    <option value="做了但没做完">做了但没做完</option>
+                    <option value="未做/未提交">未做/未提交</option>
+                    <option value="无书面作业">无书面作业</option>
+                </select>
+            </td>
+            <td>
+                <input type="text" name="batch_hw_acc_${s.id}" placeholder="如80%" style="width:100%;padding:4px 8px;border:1px solid var(--gray-300);border-radius:4px;">
+            </td>
+            <td>
+                <input type="text" name="batch_mistake_${s.id}" placeholder="错题记录" style="width:100%;padding:4px 8px;border:1px solid var(--gray-300);border-radius:4px;">
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// 批量设置出勤
+function batchSetAttendance(val) {
+    document.querySelectorAll('select[name^="batch_attend_"]').forEach(sel => sel.value = val);
+}
+
+// 批量设置作业
+function batchSetHomework(val) {
+    document.querySelectorAll('select[name^="batch_hw_"]').forEach(sel => sel.value = val);
+}
+
+// 课表选中后的自动填充
+function selectSchedule(s) {
+    document.getElementById('scheduleId').value = s.id;
+    document.getElementById('classDate').value = s.class_date;
+    document.getElementById('classTime').value = s.class_time || '';
+    document.getElementById('scheduleHint').style.display = 'block';
+    document.querySelectorAll('#scheduleList .sch-btn').forEach(btn => {
+        btn.style.borderColor = '#e5e7eb';
+        btn.style.background = 'white';
+        btn.style.color = 'var(--gray-700)';
+    });
+    const activeBtn = document.querySelector(`#scheduleList .sch-btn[data-id="${s.id}"]`);
+    if (activeBtn) {
+        activeBtn.style.borderColor = 'var(--primary)';
+        activeBtn.style.background = 'var(--primary-light)';
+        activeBtn.style.color = 'var(--primary)';
+    }
+    document.getElementById('classDate').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+// 课程变更时加载学生+课表
+function onCourseChange() {
+    const courseId = document.getElementById('courseSelect').value;
+    switchMode(courseId);
+    loadStudents(courseId);
+    loadSchedules(courseId);
+}
+
+function loadStudents(courseId) {
+    const studentSelect = document.getElementById('studentSelect');
+    studentSelect.innerHTML = '<option value="">选择学生</option>';
+    if (!courseId) return;
+    const preStudentId = '{{ request.args.get("student_id", "") }}';
+    fetch('/api/courses/' + courseId + '/students')
+        .then(r => r.json())
+        .then(data => {
+            courseStudents[courseId] = data;
+            // 填充1v1下拉
+            data.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.id;
+                opt.textContent = s.name;
+                // 如果URL传了student_id，自动选中
+                if (preStudentId && String(s.id) === String(preStudentId)) {
+                    opt.selected = true;
+                }
+                studentSelect.appendChild(opt);
+            });
+            // 如果URL带了student_id且课程只有1个学生(1V1)，隐藏学生选择
+            if (preStudentId && data.length === 1) {
+                document.getElementById('singleStudentGroup').style.display = 'none';
+            }
+            // 如果是班课，刷新批量表
+            const courseType = courseTypes[courseId] || '1v1';
+            if (courseType === 'class') {
+                buildBatchTable(data);
+            }
+        });
+}
+
+function loadSchedules(courseId) {
+    const scheduleList = document.getElementById('scheduleList');
+    document.getElementById('scheduleId').value = '';
+    document.getElementById('scheduleHint').style.display = 'none';
+
+    if (!courseId) {
+        scheduleList.innerHTML = '<span style="color:var(--gray-500);font-size:13px;">先选择课程</span>';
+        return;
+    }
+    scheduleList.innerHTML = '<span style="color:var(--gray-500);font-size:13px;">加载中...</span>';
+
+    fetch('/api/courses/' + courseId + '/schedules/pending')
+        .then(r => r.json())
+        .then(data => {
+            if (data.length === 0) {
+                scheduleList.innerHTML = '<span style="color:var(--gray-500);font-size:13px;">暂无待上课课表，可先去 <a href="/schedules?course_id=' + courseId + '">课表管理</a> 生成，或直接手动填写下方日期时间</span>';
+                return;
+            }
+            scheduleList.innerHTML = '';
+            data.forEach(s => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'sch-btn';
+                btn.setAttribute('data-id', s.id);
+                btn.style.cssText = 'display:inline-flex;align-items:center;gap:4px;padding:6px 14px;border:2px solid #e5e7eb;border-radius:8px;background:white;cursor:pointer;font-size:13px;font-weight:500;color:var(--gray-700);transition:all 0.15s;';
+                btn.innerHTML = '第' + s.session_no + '次 <span style="color:var(--gray-500);">' + s.class_date + ' ' + (s.class_time || '') + '</span>';
+                btn.onmouseover = function(){ if(!this.classList.contains('active')){ this.style.borderColor='var(--primary)'; this.style.background='var(--primary-light)'; }};
+                btn.onmouseout = function(){ if(!this.classList.contains('active')){ this.style.borderColor='#e5e7eb'; this.style.background='white'; }};
+                btn.onclick = function(){ selectSchedule(s); this.classList.add('active'); };
+                scheduleList.appendChild(btn);
+            });
+        })
+        .catch(err => {
+            scheduleList.innerHTML = '<span style="color:var(--danger);font-size:13px;">加载失败，可直接手动填写日期时间</span>';
+        });
+}
+
+// 页面加载初始化
+document.addEventListener('DOMContentLoaded', function() {
+    const courseId = document.getElementById('courseSelect').value;
+    const scheduleId = document.getElementById('scheduleId').value;
+    if (courseId) {
+        onCourseChange();
+        // 如果URL带了schedule_id，说明从课表进入，隐藏课表选择区
+        if (scheduleId) {
+            document.getElementById('scheduleSection').style.display = 'none';
+        }
+    }
+});
+
+// 通用模糊搜索select过滤
+function filterSelect(selectId, searchId) {
+    const search = document.getElementById(searchId).value.toLowerCase();
+    const sel = document.getElementById(selectId);
+    for (let i = 0; i < sel.options.length; i++) {
+        const opt = sel.options[i];
+        if (!opt.value) { opt.style.display = ''; continue; }
+        const name = (opt.getAttribute('data-name') || opt.textContent).toLowerCase();
+        opt.style.display = name.includes(search) ? '' : 'none';
+    }
+}
+</script>
+
+{% endblock %}

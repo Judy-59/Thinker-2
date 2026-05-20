@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}学管管理{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-title">👥 学管管理</div>
+</div>
+
+<div class="card">
+    <h3 style="margin-bottom:16px;">新增账号</h3>
+    <form method="POST" action="{{ url_for('add_manager') }}">
+        <div class="form-row">
+            <div class="form-group">
+                <label>用户名（登录用）*</label>
+                <input type="text" name="username" required placeholder="如 xiaoming">
+            </div>
+            <div class="form-group">
+                <label>密码 *</label>
+                <input type="text" name="password" required placeholder="登录密码">
+            </div>
+            <div class="form-group">
+                <label>显示名 *</label>
+                <input type="text" name="display_name" required placeholder="如 小明">
+            </div>
+            <div class="form-group">
+                <label>角色</label>
+                <select name="role">
+                    <option value="manager">学管</option>
+                    <option value="admin">主管</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>组别</label>
+                <input type="text" name="group_name" placeholder="如 A组、B组">
+            </div>
+            <div class="form-group">
+                <label>所属主管</label>
+                <select name="supervisor_id">
+                    <option value="">无</option>
+                    {% for s in supervisors %}
+                    <option value="{{ s.id }}">{{ s.display_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">添加</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3 style="margin-bottom:16px;">现有账号</h3>
+    <table>
+        <thead>
+            <tr><th>用户名</th><th>显示名</th><th>角色</th><th>组别</th><th>所属主管</th><th>飞书绑定</th><th>操作</th></tr>
+        </thead>
+        <tbody>
+        {% for u in users %}
+        <tr>
+            <td><strong>{{ u.username }}</strong></td>
+            <td>{{ u.display_name }}</td>
+            <td>
+                {% if u.role == 'admin' %}
+                    <span class="badge badge-info">主管</span>
+                {% else %}
+                    <span class="badge badge-gray">学管</span>
+                {% endif %}
+            </td>
+            <td>{{ u.group_name or '—' }}</td>
+            <td>{{ u.supervisor_name or '—' }}</td>
+            <td>{{ '✅ 已绑定' if u.feishu_open_id else '❌ 未绑定' }}</td>
+            <td>
+                <a href="{{ url_for('edit_manager', user_id=u.id) }}" class="btn btn-sm btn-outline">编辑</a>
+                {% if u.role != 'admin' %}
+                <form method="POST" action="{{ url_for('delete_manager', user_id=u.id) }}" style="display:inline;" onsubmit="return confirm('确认删除？')">
+                    <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}编辑学生{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-title">编辑学生</div>
+    <a href="{{ url_for('students') }}" class="btn btn-outline">← 返回学生列表</a>
+</div>
+
+<div class="card">
+    <form method="POST" action="{{ url_for('edit_student', student_id=student.id) }}">
+        <div class="form-row">
+            <div class="form-group">
+                <label>学生姓名 *</label>
+                <input type="text" name="name" required value="{{ student.name }}">
+            </div>
+            <div class="form-group">
+                <label>竞赛项目</label>
+                <input type="text" name="project" value="{{ student.project or '' }}" placeholder="如 AMC8, HOSA, NEC...">
+            </div>
+            <div class="form-group">
+                <label>渠道</label>
+                <input type="text" name="channel" value="{{ student.channel or '' }}" placeholder="如 B-启德/C端">
+            </div>
+            <div class="form-group">
+                <label>前端</label>
+                <input type="text" name="source" value="{{ student.source or '' }}" placeholder="如 华南-张三-Sky">
+            </div>
+            {% if is_admin %}
+            <div class="form-group">
+                <label>负责学管</label>
+                <select name="manager_id">
+                    {% for m in managers %}
+                    <option value="{{ m.id }}" {% if m.id == student.manager_id %}selected{% endif %}>{{ m.display_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>服务状态</label>
+                <select name="service_status" id="editStatus" onchange="toggleEditReason()">
+                    <option value="服务中" {% if student.service_status == '服务中' or not student.service_status %}selected{% endif %}>🟢 服务中</option>
+                    <option value="服务结束" {% if student.service_status == '服务结束' %}selected{% endif %}>⚪ 服务结束</option>
+                    <option value="暂停服务" {% if student.service_status == '暂停服务' %}selected{% endif %}>🟡 暂停服务</option>
+                    <option value="退费" {% if student.service_status == '退费' %}selected{% endif %}>🔴 退费</option>
+                </select>
+            </div>
+            <div class="form-group" id="editReasonGroup" style="{% if student.service_status not in ('暂停服务','退费') %}display:none;{% endif %}">
+                <label>原因</label>
+                <input type="text" name="service_reason" id="editReason" value="{{ student.service_reason or '' }}" placeholder="请填写原因">
+            </div>
+            <div class="form-group">
+                <label>录入时间</label>
+                <input type="date" name="entry_date" value="{{ student.entry_date or '' }}">
+            </div>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <button type="submit" class="btn btn-primary">保存修改</button>
+            <a href="{{ url_for('students') }}" class="btn btn-outline">取消</a>
+        </div>
+    </form>
+</div>
+
+<script>
+function toggleEditReason() {
+    const s = document.getElementById('editStatus').value;
+    document.getElementById('editReasonGroup').style.display = (s === '暂停服务' || s === '退费') ? 'block' : 'none';
+    if (s !== '暂停服务' && s !== '退费') document.getElementById('editReason').value = '';
+}
+</script>
+
+{% endblock %}

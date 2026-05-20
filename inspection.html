@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}巡检报告{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-title">🔍 巡检报告</div>
+</div>
+
+<!-- 告警汇总 -->
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">⚠️ 异常告警（{{ alerts|length }} 条）</div>
+    </div>
+    {% if alerts %}
+        {% for alert in alerts %}
+        <div class="alert alert-{{ alert.level }}">
+            {% if alert.level == 'error' %}❌{% elif alert.level == 'warning' %}⚠️{% else %}ℹ️{% endif %}
+            <span>
+                {% if alert.type == 'no_record' %}<strong>漏建表</strong> — {% endif %}
+                {% if alert.type == 'stale' %}<strong>超期未更新</strong> — {% endif %}
+                {% if alert.type == 'missing_field' %}<strong>缺填字段</strong> — {% endif %}
+                {{ alert.message }}
+            </span>
+            {% if alert.manager %}<span class="badge badge-gray">{{ alert.manager }}</span>{% endif %}
+            {% if alert.course_id %}
+                <a href="{{ url_for('add_record') }}?course_id={{ alert.course_id }}" class="btn btn-sm btn-primary" style="margin-left:auto;">去填写</a>
+            {% endif %}
+            {% if alert.record_id %}
+                <a href="{{ url_for('edit_record', record_id=alert.record_id) }}" class="btn btn-sm btn-outline" style="margin-left:auto;">去补填</a>
+            {% endif %}
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="empty" style="padding:24px;">
+            <div style="font-size:40px;">✅</div>
+            <div>所有课程状态正常，无告警</div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- 课程更新状态 -->
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">📊 课程更新状态</div>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>状态</th>
+                <th>课程</th>
+                <th>类型</th>
+                <th>学管</th>
+                <th>记录数</th>
+                <th>最近上课</th>
+                <th>最近更新</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for c in course_status %}
+        <tr>
+            <td>
+                {% if c.status == 'normal' %}
+                    <span class="status-dot green"></span>正常
+                {% elif c.status == 'warning' %}
+                    <span class="status-dot yellow"></span>待更新
+                {% elif c.status == 'stale' %}
+                    <span class="status-dot red"></span>超期
+                {% elif c.status == 'no_record' %}
+                    <span class="status-dot gray"></span>无记录
+                {% endif %}
+            </td>
+            <td><strong>{{ c.course_name }}</strong></td>
+            <td>
+                {% if c.course_type == '1v1' %}
+                    <span class="badge badge-info">1v1</span>
+                {% elif c.course_type == 'class' %}
+                    <span class="badge badge-success">班课</span>
+                {% else %}
+                    <span class="badge badge-warning">组队</span>
+                {% endif %}
+            </td>
+            <td>{{ c.manager_name }}</td>
+            <td>{{ c.record_count }}</td>
+            <td>{{ c.last_class_date }}</td>
+            <td>{{ c.last_updated }}</td>
+            <td>
+                {% if c.status == 'no_record' %}
+                    <a href="{{ url_for('add_record') }}" class="btn btn-sm btn-primary">去建表</a>
+                {% elif c.status != 'normal' %}
+                    <a href="{{ url_for('add_record') }}" class="btn btn-sm btn-outline">去更新</a>
+                {% else %}
+                    <span style="color:var(--gray-300);font-size:13px;">—</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- 学管填写率（主管视图） -->
+{% if is_admin and manager_stats %}
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">👥 学管填写率对比</div>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>学管</th>
+                <th>课程数</th>
+                <th>已建记录</th>
+                <th>建表率</th>
+                <th>出勤填写率</th>
+                <th>作业填写率</th>
+                <th>总记录数</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for s in manager_stats %}
+        <tr>
+            <td><strong>{{ s.manager_name }}</strong></td>
+            <td>{{ s.total_courses }}</td>
+            <td>{{ s.filled_courses }}</td>
+            <td>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <div class="progress-bar" style="width:100px;">
+                        <div class="fill {{ 'success' if s.course_fill_rate >= 80 else ('warning' if s.course_fill_rate >= 50 else 'danger') }}" style="width:{{ s.course_fill_rate }}%"></div>
+                    </div>
+                    <span style="font-size:13px;">{{ s.course_fill_rate }}%</span>
+                </div>
+            </td>
+            <td>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <div class="progress-bar" style="width:100px;">
+                        <div class="fill {{ 'success' if s.attendance_fill_rate >= 80 else ('warning' if s.attendance_fill_rate >= 50 else 'danger') }}" style="width:{{ s.attendance_fill_rate }}%"></div>
+                    </div>
+                    <span style="font-size:13px;">{{ s.attendance_fill_rate }}%</span>
+                </div>
+            </td>
+            <td>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <div class="progress-bar" style="width:100px;">
+                        <div class="fill {{ 'success' if s.homework_fill_rate >= 80 else ('warning' if s.homework_fill_rate >= 50 else 'danger') }}" style="width:{{ s.homework_fill_rate }}%"></div>
+                    </div>
+                    <span style="font-size:13px;">{{ s.homework_fill_rate }}%</span>
+                </div>
+            </td>
+            <td>{{ s.total_records }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% endblock %}

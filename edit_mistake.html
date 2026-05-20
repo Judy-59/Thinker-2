@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}编辑错题{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-title">编辑错题</div>
+    <a href="{{ url_for('mistakes') }}" class="btn btn-outline">← 返回错题本</a>
+</div>
+
+<div class="card">
+    <form method="POST" enctype="multipart/form-data">
+        <div style="font-size:13px;color:var(--gray-500);margin-bottom:12px;">
+            👤 {{ mistake.student_name }} {% if mistake.course_name %}| 📚 {{ mistake.course_name }}{% endif %}
+        </div>
+        <div class="form-group">
+            <label>错题标题 *</label>
+            <input type="text" name="title" required value="{{ mistake.title }}">
+        </div>
+        <div class="form-group">
+            <label>错题描述</label>
+            <textarea name="description">{{ mistake.description }}</textarea>
+        </div>
+        <div class="form-group">
+            <label>错因分析</label>
+            <select name="wrong_reason">
+                <option value="">选择</option>
+                <option value="概念不清" {{ 'selected' if mistake.wrong_reason == '概念不清' else '' }}>概念不清</option>
+                <option value="计算错误" {{ 'selected' if mistake.wrong_reason == '计算错误' else '' }}>计算错误</option>
+                <option value="审题失误" {{ 'selected' if mistake.wrong_reason == '审题失误' else '' }}>审题失误</option>
+                <option value="方法不当" {{ 'selected' if mistake.wrong_reason == '方法不当' else '' }}>方法不当</option>
+                <option value="粗心大意" {{ 'selected' if mistake.wrong_reason == '粗心大意' else '' }}>粗心大意</option>
+                <option value="知识遗漏" {{ 'selected' if mistake.wrong_reason == '知识遗漏' else '' }}>知识遗漏</option>
+                <option value="其他" {{ 'selected' if mistake.wrong_reason == '其他' else '' }}>其他</option>
+            </select>
+        </div>
+
+        <!-- 已有附件 -->
+        {% if attachments %}
+        <div style="margin-bottom:12px;">
+            <label style="font-size:13px;font-weight:600;">已有附件</label>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">
+                {% for att in attachments %}
+                <div style="border:1px solid var(--gray-200);border-radius:8px;padding:8px;display:flex;align-items:center;gap:8px;">
+                    {% if att.file_type in ('png','jpg','jpeg','gif') %}
+                    <a href="{{ url_for('uploaded_file', filename=att.filename) }}" target="_blank">
+                        <img src="{{ url_for('uploaded_file', filename=att.filename) }}" style="width:50px;height:50px;object-fit:cover;border-radius:4px;">
+                    </a>
+                    {% else %}
+                    📄 <a href="{{ url_for('uploaded_file', filename=att.filename) }}" target="_blank" style="font-size:13px;color:var(--primary);">{{ att.original_name }}</a>
+                    {% endif %}
+                    <form method="POST" action="{{ url_for('delete_attachment_route', att_id=att.id) }}">
+                        <button type="submit" style="font-size:11px;color:var(--danger);background:none;border:none;cursor:pointer;">删除</button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="form-group">
+            <label>上传新附件</label>
+            <input type="file" name="files" multiple accept=".png,.jpg,.jpeg,.gif,.pdf,.ppt,.pptx,.xls,.xlsx,.doc,.docx,.zip,.rar">
+        </div>
+
+        <div style="margin-top:20px;display:flex;gap:8px;">
+            <button type="submit" class="btn btn-primary">保存</button>
+            <a href="{{ url_for('mistakes') }}" class="btn btn-outline">取消</a>
+        </div>
+    </form>
+</div>
+
+{% endblock %}

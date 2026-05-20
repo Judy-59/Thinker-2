@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}考务系统{% endblock %} - 学管考务追踪</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #4f46e5;
+            --primary-light: #e0e7ff;
+            --danger: #ef4444;
+            --danger-light: #fee2e2;
+            --warning: #f59e0b;
+            --warning-light: #fef3c7;
+            --success: #10b981;
+            --success-light: #d1fae5;
+            --gray-50: #f9fafb;
+            --gray-100: #f3f4f6;
+            --gray-200: #e5e7eb;
+            --gray-300: #d1d5db;
+            --gray-500: #6b7280;
+            --gray-700: #374151;
+            --gray-900: #111827;
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--gray-50); color: var(--gray-900); line-height: 1.5; }
+        
+        /* 导航 */
+        .nav { background: white; border-bottom: 1px solid var(--gray-200); padding: 0 24px; display: flex; align-items: center; height: 56px; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .nav-brand { font-weight: 700; font-size: 18px; color: var(--primary); margin-right: 32px; }
+        .nav-links { display: flex; gap: 4px; }
+        .nav-links a { padding: 8px 16px; border-radius: 6px; text-decoration: none; color: var(--gray-700); font-size: 14px; font-weight: 500; transition: all 0.15s; }
+        .nav-links a:hover { background: var(--gray-100); }
+        .nav-links a.active { background: var(--primary-light); color: var(--primary); }
+        .nav-right { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--gray-500); }
+        .nav-right a { color: var(--gray-500); text-decoration: none; }
+        .nav-right a:hover { color: var(--danger); }
+
+        /* 容器 */
+        .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+        /* 卡片 */
+        .card { background: white; border-radius: 10px; border: 1px solid var(--gray-200); padding: 20px; margin-bottom: 16px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .card-title { font-size: 16px; font-weight: 600; }
+
+        /* 统计卡片 */
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .stat-card { background: white; border-radius: 10px; border: 1px solid var(--gray-200); padding: 20px; }
+        .stat-card .label { font-size: 13px; color: var(--gray-500); margin-bottom: 4px; }
+        .stat-card .value { font-size: 28px; font-weight: 700; }
+        .stat-card .sub { font-size: 12px; color: var(--gray-500); margin-top: 4px; }
+        .stat-card.primary .value { color: var(--primary); }
+        .stat-card.success .value { color: var(--success); }
+        .stat-card.warning .value { color: var(--warning); }
+        .stat-card.danger .value { color: var(--danger); }
+
+        /* 表格 */
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th { text-align: left; padding: 10px 12px; border-bottom: 2px solid var(--gray-200); color: var(--gray-500); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+        td { padding: 10px 12px; border-bottom: 1px solid var(--gray-100); }
+        tr:hover { background: var(--gray-50); }
+
+        /* 徽章 */
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 12px; font-weight: 500; }
+        .badge-success { background: var(--success-light); color: #065f46; }
+        .badge-warning { background: var(--warning-light); color: #92400e; }
+        .badge-danger { background: var(--danger-light); color: #991b1b; }
+        .badge-info { background: var(--primary-light); color: var(--primary); }
+        .badge-gray { background: var(--gray-100); color: var(--gray-700); }
+
+        /* 按钮 */
+        .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 6px; border: none; font-size: 14px; font-weight: 500; cursor: pointer; text-decoration: none; transition: all 0.15s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: #4338ca; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-sm { padding: 4px 10px; font-size: 12px; }
+        .btn-outline { background: white; border: 1px solid var(--gray-300); color: var(--gray-700); }
+        .btn-outline:hover { background: var(--gray-50); }
+
+        /* 表单 */
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 13px; font-weight: 600; color: var(--gray-700); margin-bottom: 4px; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px; transition: border-color 0.15s; }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,0.1); }
+        .form-group textarea { min-height: 80px; resize: vertical; }
+        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+
+        /* 告警 */
+        .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+        .alert-error { background: var(--danger-light); color: #991b1b; border: 1px solid #fecaca; }
+        .alert-warning { background: var(--warning-light); color: #92400e; border: 1px solid #fde68a; }
+        .alert-success { background: var(--success-light); color: #065f46; border: 1px solid #a7f3d0; }
+        .alert-info { background: var(--primary-light); color: var(--primary); border: 1px solid #c7d2fe; }
+
+        /* 登录页 */
+        .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .login-box { background: white; border-radius: 16px; padding: 40px; width: 380px; box-shadow: 0 20px 60px rgba(0,0,0,0.15); }
+        .login-box h1 { text-align: center; margin-bottom: 8px; font-size: 24px; }
+        .login-box p { text-align: center; color: var(--gray-500); margin-bottom: 24px; font-size: 14px; }
+        .login-box .form-group { margin-bottom: 16px; }
+        .login-box .btn { width: 100%; justify-content: center; padding: 10px; font-size: 15px; }
+        .login-accounts { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--gray-200); font-size: 12px; color: var(--gray-500); }
+        .login-accounts p { margin-bottom: 4px; text-align: left; }
+
+        /* 空状态 */
+        .empty { text-align: center; padding: 40px; color: var(--gray-500); }
+        .empty-icon { font-size: 40px; margin-bottom: 8px; }
+
+        /* 页面标题 */
+        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .page-title { font-size: 22px; font-weight: 700; }
+        
+        /* 工具栏 */
+        .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+        .toolbar select, .toolbar input { padding: 6px 12px; border: 1px solid var(--gray-300); border-radius: 6px; font-size: 14px; }
+
+        /* 分数/进度 */
+        .progress-bar { height: 6px; background: var(--gray-200); border-radius: 3px; overflow: hidden; }
+        .progress-bar .fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+        .progress-bar .fill.success { background: var(--success); }
+        .progress-bar .fill.warning { background: var(--warning); }
+        .progress-bar .fill.danger { background: var(--danger); }
+
+        /* 状态点 */
+        .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+        .status-dot.green { background: var(--success); }
+        .status-dot.yellow { background: var(--warning); }
+        .status-dot.red { background: var(--danger); }
+        .status-dot.gray { background: var(--gray-300); }
+    </style>
+</head>
+<body>
+    {% if session.get('user_id') %}
+    <nav class="nav">
+        <div class="nav-brand">📋 考务追踪</div>
+        <div class="nav-links">
+            <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint == 'dashboard' else '' }}">总览</a>
+            <a href="{{ url_for('students') }}" class="{{ 'active' if request.endpoint == 'students' else '' }}">学生</a>
+            <a href="{{ url_for('courses') }}" class="{{ 'active' if request.endpoint == 'courses' else '' }}">课程</a>
+            <a href="{{ url_for('schedules') }}" class="{{ 'active' if request.endpoint == 'schedules' else '' }}">📅 课表</a>
+            <a href="{{ url_for('records') }}" class="{{ 'active' if request.endpoint in ['records', 'add_record', 'edit_record'] else '' }}">课堂记录</a>
+            <a href="{{ url_for('inspection') }}" class="{{ 'active' if request.endpoint == 'inspection' else '' }}">🔍 巡检</a>
+            <a href="{{ url_for('mistakes') }}" class="{{ 'active' if request.endpoint in ['mistakes', 'add_mistake', 'edit_mistake'] else '' }}">📕 错题本</a>
+            {% if session.get('role') == 'admin' %}
+            <a href="{{ url_for('managers') }}" class="{{ 'active' if request.endpoint in ['managers', 'add_manager', 'edit_manager'] else '' }}">👥 学管</a>
+            {% endif %}
+        </div>
+        <div class="nav-right">
+            {% if session.get('role') == 'admin' %}
+            <div id="scopeToggle" style="display:flex;border:1px solid var(--gray-300);border-radius:6px;overflow:hidden;">
+                <a id="scopeMine" href="#" onclick="setScope('mine')" style="padding:4px 12px;font-size:12px;font-weight:600;text-decoration:none;transition:all 0.15s;background:var(--primary);color:white;">我的</a>
+                <a id="scopeAll" href="#" onclick="setScope('all')" style="padding:4px 12px;font-size:12px;font-weight:600;text-decoration:none;transition:all 0.15s;background:white;color:var(--gray-500);">全部</a>
+            </div>
+            {% endif %}
+            <span>{{ session.get('display_name') }}</span>
+            <span class="badge {{ 'badge-info' if session.get('role') == 'admin' else 'badge-gray' }}">{{ '主管' if session.get('role') == 'admin' else '学管' }}</span>
+            <a href="{{ url_for('logout') }}">退出</a>
+        </div>
+    </nav>
+    {% endif %}
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="container" style="margin-top: 8px;">
+            {% for category, message in messages %}
+            <div class="alert alert-{{ 'danger' if category == 'error' else category }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    {% endwith %}
+
+    <div class="container">
+        {% block content %}{% endblock %}
+    </div>
+
+    {% if session.get('role') == 'admin' %}
+    <script>
+    // 主管视图切换：我的/全部
+    function getScope() {
+        return localStorage.getItem('admin_scope') || 'mine';
+    }
+    function setScope(scope) {
+        localStorage.setItem('admin_scope', scope);
+        // 跳转当前页面，带上scope参数
+        var url = new URL(window.location.href);
+        url.searchParams.set('scope', scope);
+        window.location.href = url.toString();
+    }
+    // 初始化按钮状态
+    (function(){
+        var scope = getScope();
+        var mineBtn = document.getElementById('scopeMine');
+        var allBtn = document.getElementById('scopeAll');
+        if (!mineBtn || !allBtn) return;
+        if (scope === 'all') {
+            allBtn.style.background = 'var(--primary)';
+            allBtn.style.color = 'white';
+            mineBtn.style.background = 'white';
+            mineBtn.style.color = 'var(--gray-500)';
+        } else {
+            mineBtn.style.background = 'var(--primary)';
+            mineBtn.style.color = 'white';
+            allBtn.style.background = 'white';
+            allBtn.style.color = 'var(--gray-500)';
+        }
+    })();
+    </script>
+    {% endif %}
+</body>
+</html>

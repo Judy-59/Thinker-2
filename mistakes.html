@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}错题本{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-title">📕 错题本</div>
+    <div style="display:flex;gap:8px;">
+        <a href="{{ url_for('add_mistake') }}" class="btn btn-primary">+ 新增错题</a>
+        <a href="{{ url_for('export_mistakes', student_id=selected_student or '', course_id=selected_course or '') }}" class="btn btn-outline" style="border-color:var(--success);color:var(--success);">📥 导出Excel+作业资料包</a>
+    </div>
+</div>
+
+<!-- 筛选栏 -->
+<div class="card" style="padding:12px 20px;">
+    <form method="GET" style="display:flex;gap:12px;align-items:center;">
+        <label style="font-size:13px;color:var(--gray-500);">筛选：</label>
+        <select name="student_id" style="padding:6px 12px;border:1px solid var(--gray-300);border-radius:6px;">
+            <option value="">全部学生</option>
+            {% for s in students %}
+            <option value="{{ s.id }}" {{ 'selected' if selected_student == s.id else '' }}>{{ s.name }}</option>
+            {% endfor %}
+        </select>
+        <select name="course_id" style="padding:6px 12px;border:1px solid var(--gray-300);border-radius:6px;">
+            <option value="">全部课程</option>
+            {% for c in courses %}
+            <option value="{{ c.id }}" {{ 'selected' if selected_course == c.id else '' }}>{{ c.name }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary">筛选</button>
+        <a href="{{ url_for('mistakes') }}" class="btn btn-sm btn-outline">清除</a>
+    </form>
+</div>
+
+{% if mistakes %}
+{# 按学生分组 #}
+{% set ns = namespace(current_student='') %}
+{% for m in mistakes %}
+{% if m.student_name != ns.current_student %}
+{% if not loop.first %}</div>{% endif %}
+<div class="card" style="margin-bottom:16px;border-left:4px solid var(--primary);">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+        <span style="font-size:18px;font-weight:700;color:var(--primary);">{{ m.student_name }}</span>
+        {% if m.student_project %}<span class="badge badge-info">{{ m.student_project }}</span>{% endif %}
+    </div>
+    {% set ns.current_student = m.student_name %}
+{% endif %}
+    <div style="padding:10px 14px;margin-bottom:6px;background:var(--gray-50);border-radius:8px;font-size:14px;">
+        {# 标题行：X月X日 上课 + 课程 #}
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+            {% set date_str = m.class_date[:10] if m.class_date else '' %}
+            {% if date_str %}
+            {% set parts = date_str.split('-') %}
+            <span style="color:var(--primary);font-weight:600;">{{ parts[1]|int }}月{{ parts[2]|int }}日 上课</span>
+            <span style="color:var(--gray-400);">|</span>
+            {% endif %}
+            <span>{{ m.course_name or '独立记录' }}课程作业</span>
+            {% if m.homework_accuracy %}
+            <span style="color:var(--warning);font-weight:600;margin-left:auto;">正确率: {{ m.homework_accuracy }}</span>
+            {% endif %}
+        </div>
+        {# 错题号 #}
+        <div style="margin-bottom:4px;">
+            <span style="color:var(--danger);font-weight:600;">错题号：</span>
+            <span>{{ m.record_mistake_note or m.get('title', '') or '—' }}</span>
+        </div>
+        {# 附件：课堂记录的作业附件 #}
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+            {% if m.record_attachments %}
+                {% for att in m.record_attachments %}
+                <div style="border:1px solid var(--success-light);border-radius:4px;padding:3px 8px;font-size:11px;background:var(--success-light);">
+                    {% if att.file_type in ('png','jpg','jpeg','gif') %}
+                    <a href="{{ url_for('uploaded_file', filename=att.filename) }}" target="_blank" style="color:var(--success);">
+                        <img src="{{ url_for('uploaded_file', filename=att.filename) }}" style="width:24px;height:24px;object-fit:cover;border-radius:2px;vertical-align:middle;"> {{ att.original_name[:12] }}
+                    </a>
+                    {% else %}
+                    📎 <a href="{{ url_for('uploaded_file', filename=att.filename) }}" target="_blank" style="color:var(--success);">{{ att.original_name[:15] }}</a>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% endif %}
+            {% if m.attachments %}
+                {% for att in m.attachments %}
+                <div style="border:1px solid var(--primary-light);border-radius:4px;padding:3px 8px;font-size:11px;background:var(--primary-light);">
+                    {% if att.file_type in ('png','jpg','jpeg','gif') %}
+                    <a href="{{ url_for('uploaded_file', filename=att.filename) }}" target="_blank" style="color:var(--primary);">
+                        <img src="{{ url_for('uploaded_file', filename=att.filename) }}" style="width:24px;height:24px;object-fit:cover;border-radius:2px;vertical-align:middle;"> {{ att.original_name[:12] }}
+                    </a>
+                    {% else %}
+                    📄 <a href="{{ url_for('uploaded_file', filename=att.filename) }}" target="_blank" style="color:var(--primary);">{{ att.original_name[:15] }}</a>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% endif %}
+        </div>
+    </div>
+{% if loop.last %}</div>{% endif %}
+{% endfor %}
+{% else %}
+<div class="card">
+    <div class="empty">
+        <div class="empty-icon">📕</div>
+        <div>暂无错题记录</div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

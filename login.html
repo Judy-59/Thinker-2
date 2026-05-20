@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}登录{% endblock %}
+{% block content %}
+<div class="login-wrap">
+    <div class="login-box">
+        <h1>📋 考务追踪系统</h1>
+        <p>学管部课堂跟踪管理</p>
+
+        {% if feishu_login_url %}
+        <a href="{{ feishu_login_url }}" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:8px;background:#3370ff;color:white;text-decoration:none;font-size:15px;font-weight:500;margin-bottom:16px;border:none;width:100%;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M2.4 12.3c0-3.5 2.8-6.3 6.3-6.3h6.5c3.5 0 6.3 2.8 6.3 6.3v.1c0 3.5-2.8 6.3-6.3 6.3H8.7c-3.5 0-6.3-2.8-6.3-6.3v-.1z"/></svg>
+            飞书一键登录
+        </a>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+            <div style="flex:1;height:1px;background:var(--gray-200);"></div>
+            <span style="font-size:12px;color:var(--gray-500);">或用账号密码</span>
+            <div style="flex:1;height:1px;background:var(--gray-200);"></div>
+        </div>
+        {% endif %}
+
+        <form method="POST">
+            <div class="form-group">
+                <label>用户名</label>
+                <input type="text" name="username" placeholder="输入用户名" required autofocus>
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" name="password" placeholder="输入密码" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:10px;font-size:15px;">登 录</button>
+        </form>
+        <div class="login-accounts">
+            <p><strong>演示账号：</strong></p>
+            <p>主管：admin / admin123</p>
+            <p>lulu：lulu / lulu123</p>
+            <p>小豪：xiaohao / xiaohao123</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
